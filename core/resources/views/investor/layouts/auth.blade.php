@@ -3,23 +3,25 @@
 
 @section('body')
 <div class="inv-auth">
-    <aside class="inv-auth__brand">
-        <a class="inv-auth__visual" href="https://to-app.com" aria-label="To-App Investor">
-            <img
-                src="{{ asset('assets/global/img/investor/auth-hero.jpg') }}"
-                alt="To-App Investor"
-                width="576"
-                height="1024"
-            >
+    <header class="inv-auth__top">
+        <a class="inv-auth__logo" href="https://to-app.com">
+            <img src="{{ asset('assets/global/img/tologo.png') }}" alt="To-App" width="120" height="34">
+            <span>Investor</span>
         </a>
-    </aside>
-    <section class="inv-auth__panel">
-        <div class="inv-auth__panel-inner">
+    </header>
+
+    <div class="inv-auth__stage">
+        <div class="inv-stack" aria-hidden="true">
+            <div class="inv-stack__sheet inv-stack__sheet--3"></div>
+            <div class="inv-stack__sheet inv-stack__sheet--2"></div>
+        </div>
+
+        <div class="inv-stack__card">
             @if(session('status'))
                 <div class="inv-alert inv-alert--ok">{{ session('status') }}</div>
             @endif
             @yield('content')
         </div>
-    </section>
+    </div>
 </div>
 @endsection
