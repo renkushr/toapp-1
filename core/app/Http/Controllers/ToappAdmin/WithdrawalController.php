@@ -8,6 +8,7 @@ use App\Models\Withdrawal;
 use App\Support\AdminAudit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class WithdrawalController extends Controller
@@ -20,7 +21,7 @@ class WithdrawalController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.withdrawals.index', [
-            'pageTitle' => 'Withdrawals',
+            'pageTitle' => __('Withdrawals'),
             'withdrawals' => $withdrawals,
         ]);
     }
@@ -72,7 +73,7 @@ class WithdrawalController extends Controller
         $withdrawal->load(['user', 'method']);
 
         return view('toapp_admin.withdrawals.show', [
-            'pageTitle' => 'Withdrawal Detail',
+            'pageTitle' => __('Withdrawal Detail'),
             'withdrawal' => $withdrawal,
         ]);
     }
@@ -85,9 +86,16 @@ class WithdrawalController extends Controller
             'details' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $withdrawal->status = Status::PAYMENT_SUCCESS;
-        $withdrawal->admin_feedback = $validated['details'] ?? null;
-        $withdrawal->save();
+        DB::transaction(function () use ($withdrawal, $validated) {
+            $locked = Withdrawal::whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status == Status::PAYMENT_PENDING, 422);
+
+            $locked->status = Status::PAYMENT_SUCCESS;
+            $locked->admin_feedback = $validated['details'] ?? null;
+            $locked->save();
+
+            $withdrawal->setRawAttributes($locked->getAttributes(), true);
+        });
 
         AdminAudit::record('withdrawal.approved', $withdrawal, [
             'trx' => $withdrawal->trx,
@@ -119,11 +127,16 @@ class WithdrawalController extends Controller
         ]);
 
         DB::transaction(function () use ($withdrawal, $validated) {
-            $withdrawal->status = Status::PAYMENT_REJECT;
-            $withdrawal->admin_feedback = $validated['details'];
-            $withdrawal->save();
+            // Re-check under a lock so a double click cannot refund twice.
+            $locked = Withdrawal::whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status == Status::PAYMENT_PENDING, 422);
 
-            $user = $withdrawal->user;
+            $locked->status = Status::PAYMENT_REJECT;
+            $locked->admin_feedback = $validated['details'];
+            $locked->save();
+            $withdrawal->setRawAttributes($locked->getAttributes(), true);
+
+            $user = User::whereKey($withdrawal->user_id)->lockForUpdate()->firstOrFail();
             $user->balance += $withdrawal->amount;
             $user->save();
 

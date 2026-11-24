@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 
+
 use DB;
 use App\Constants\Status;
 use App\Http\Controllers\Controller;
@@ -20,7 +21,10 @@ use App\Models\Referral;
 use App\Models\ReferralCommission;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\AgentAssignmentService;
 use App\Services\ReferralCommissionService;
+use App\Services\WithdrawBalanceService;
+use App\Support\UsZip;
 use Illuminate\Support\Facades\Hash;
 use App\Models\Withdrawal;
 use Carbon\Carbon;
@@ -41,7 +45,7 @@ class UserController extends Controller
         return view('Template::user.approval_pending', compact('pageTitle', 'user'));
     }
 
-    public function home()
+    public function home(WithdrawBalanceService $withdrawBalance)
     {
         $pageTitle     = 'Dashboard';
         $user          = auth()->user();
@@ -61,7 +65,8 @@ class UserController extends Controller
             ->take(5)
             ->get();
         $referralCode = $user->refno ?: $user->username;
-        $referralLink = route('home', ['reference' => $referralCode]);
+        $referralLink = route('user.register', ['reference' => $referralCode]);
+        $withdrawSummary = $withdrawBalance->summaryFor($user);
 
         return view('Template::user.dashboard', compact(
             'pageTitle',
@@ -77,7 +82,8 @@ class UserController extends Controller
             'totalReferralCommission',
             'recentReferralCommissions',
             'referralCode',
-            'referralLink'
+            'referralLink',
+            'withdrawSummary'
         ));
     }
     public function depositHistory(Request $request)
@@ -204,7 +210,8 @@ class UserController extends Controller
         $pageTitle  = 'User Data';
         $info       = json_decode(json_encode(getIpInfo()), true);
         $mobileCode = @implode(',', $info['code']);
-        $year  = Year::all();
+        $currentYear = (int) now()->format('Y');
+        $year = collect(range($currentYear - 16, $currentYear - 100))->map(fn ($y) => (object) ['year' => $y]);
       
        return view('Template::user.user_data', compact('pageTitle',  'mobileCode','year'));
     }
@@ -231,7 +238,7 @@ class UserController extends Controller
     }
 
 
-    public function userDataSubmit(Request $request)
+    public function userDataSubmit(Request $request, AgentAssignmentService $agentAssignment)
     {
        
         $user_register  = session()->get('user_register');
@@ -240,9 +247,18 @@ class UserController extends Controller
             'sex'   => 'required',
             'dob' => 'required|date|date_format:Y-m-d|before:'.now()->subYears(16)->toDateString(),
             'ssn'           => 'required',
-            'zipcode'       => 'required',
+            'zipcode'       => ['required', 'regex:/^\d{5}(-\d{4})?$/'],
+            'agent_license_no' => ['nullable', 'string', 'max:80'],
             'mobile'        => ['required', 'regex:/^([0-9]*)$/', Rule::unique('users', 'mobile')],
         ]);
+
+        $licenseNo = strtoupper(trim((string) $request->input('agent_license_no')));
+        $zipcode = UsZip::normalize($request->string('zipcode')->toString());
+
+        $agent = $agentAssignment->resolveOptional(
+            $licenseNo !== '' ? $licenseNo : null,
+            $request->string('zipcode')->toString()
+        );
         
         $user_register['sex']     =  $request->sex;
 
@@ -250,7 +266,11 @@ class UserController extends Controller
 
         $user_register['ssn']     =  $request->ssn;
 
-        $user_register['zipcode'] =  $request->zipcode;
+        $user_register['zipcode'] =  $zipcode;
+
+        $user_register['agent_license_no'] = $agent?->license_no ?: ($licenseNo !== '' ? $licenseNo : null);
+
+        $user_register['agent_id'] = $agent?->id;
 
         $user_register['mobile']  =  $request->mobile;
 
@@ -313,7 +333,7 @@ class UserController extends Controller
     
         $pageTitle = 'My Referrals';
         $referrals = Referral::with('plan')
-            ->whereIn('commission_type', ['package_commission', 'deposit_commission'])
+            ->where('commission_type', 'package_commission')
             ->orderBy('level')
             ->orderBy('plan_id')
             ->get();
@@ -370,7 +390,7 @@ class UserController extends Controller
             ->whereYear('created_at', now()->year)
             ->sum('amount');
         $referralCode = $user->refno ?: $user->username;
-        $referralLink = route('home', ['reference' => $referralCode]);
+        $referralLink = route('user.register', ['reference' => $referralCode]);
 
         return view('Template::user.referrals', compact(
             'pageTitle',
@@ -429,6 +449,9 @@ class UserController extends Controller
             SELECT
                 ul.*,
                 ref.username AS referrer_username,
+                ref.firstname AS referrer_firstname,
+                ref.lastname AS referrer_lastname,
+                ref.email AS referrer_email,
                 plans.name AS plan_name,
                 COALESCE(commissions.total_commission, 0) AS total_commission,
                 COALESCE(commissions.commission_count, 0) AS commission_count
@@ -544,12 +567,6 @@ class UserController extends Controller
             return back()->withNotify($notify);
         }
 
-        $user = auth()->user();
-        if ($user->balance < $request->amount) {
-            $notify[] = ['error', 'Sorry, You have not sufficient balance'];
-            return to_route('user.deposit.index')->withNotify($notify);
-        }
-
         $interest   = 0;
         $nextReturn = Carbon::now()->addDay(1);
 
@@ -559,37 +576,54 @@ class UserController extends Controller
             $interest = ($request->amount * $plan->interest) / 100;
         }
 
-        $user->balance -= $request->amount;
-        $user->save();
+        // Lock the user row so parallel requests cannot spend the same balance twice.
+        $result = DB::transaction(function () use ($request, $plan, $interest, $nextReturn) {
+            $user = User::whereKey(auth()->id())->lockForUpdate()->firstOrFail();
 
+            if ($user->balance < $request->amount) {
+                return null;
+            }
 
-        $newInvest                   = new Investment();
-        $newInvest->trx              = getTrx();
-        $newInvest->plan_id          = $plan->id;
-        $newInvest->user_id          = $user->id;
-        $newInvest->amount           = $request->amount;
-        $newInvest->interest_type    = $plan->interest_type;
-        $newInvest->interest_amount  = $interest;
-        $newInvest->total_return     = $plan->total_return;
-        $newInvest->next_return_date = $nextReturn;
-        $newInvest->status           = Status::INVESTMENT_PENDING;
-        $newInvest->save();
+            $user->balance -= $request->amount;
+            $user->save();
 
-        $transaction               = new Transaction();
-        $transaction->user_id      = $user->id;
-        $transaction->amount       = $request->amount;
-        $transaction->post_balance = $user->balance;
-        $transaction->charge       = 0;
-        $transaction->trx_type     = '-';
-        $transaction->remark       = 'invest_pending';
-        $transaction->details      = 'Package purchase request for ' . $plan->name . ' is waiting for admin approval';
-        $transaction->trx          = $newInvest->trx;
-        $transaction->save();
+            $newInvest                   = new Investment();
+            $newInvest->trx              = getTrx();
+            $newInvest->plan_id          = $plan->id;
+            $newInvest->user_id          = $user->id;
+            $newInvest->amount           = $request->amount;
+            $newInvest->interest_type    = $plan->interest_type;
+            $newInvest->interest_amount  = $interest;
+            $newInvest->total_return     = $plan->total_return;
+            $newInvest->next_return_date = $nextReturn;
+            $newInvest->status           = Status::INVESTMENT_PENDING;
+            $newInvest->save();
+
+            $transaction               = new Transaction();
+            $transaction->user_id      = $user->id;
+            $transaction->amount       = $request->amount;
+            $transaction->post_balance = $user->balance;
+            $transaction->charge       = 0;
+            $transaction->trx_type     = '-';
+            $transaction->remark       = 'invest_pending';
+            $transaction->details      = 'Package purchase request for ' . $plan->name . ' is waiting for admin approval';
+            $transaction->trx          = $newInvest->trx;
+            $transaction->save();
+
+            return [$user, $newInvest, $transaction];
+        });
+
+        if (!$result) {
+            $notify[] = ['error', 'Sorry, You have not sufficient balance'];
+            return to_route('user.deposit.index')->withNotify($notify);
+        }
+
+        [$user, $newInvest, $transaction] = $result;
 
         $adminNotification            = new AdminNotification();
         $adminNotification->user_id   = $user->id;
         $adminNotification->title     = 'Package purchase waiting approval: ' . $plan->name . ' from ' . $user->username;
-        $adminNotification->click_url = url('/admin/reports/investments?status=' . Status::INVESTMENT_PENDING);
+        $adminNotification->click_url = adminPortalUrl('reports/investments?status=' . Status::INVESTMENT_PENDING);
         $adminNotification->save();
 
         $general = gs();
@@ -627,10 +661,9 @@ class UserController extends Controller
         return view('Template::user.setting', compact('pageTitle','user'));
     }
 
-public function call()
+    public function call()
     {
-       
-        $pageTitle = 'call';
+        $pageTitle = 'Contact Support';
         return view('Template::user.call', compact('pageTitle'));
     }
 }

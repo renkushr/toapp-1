@@ -1,4 +1,4 @@
-# To-app Production Deployment
+# To-App Production Deployment
 
 This project is a Laravel 11 application with a root `index.php`, root `assets/`, and the Laravel core in `core/`.
 
@@ -78,21 +78,49 @@ This application has a public `/cron` endpoint that processes scheduled jobs suc
 * * * * * curl -fsS https://your-real-domain.com/cron >/dev/null 2>&1
 ```
 
+## Agent sample data
+
+After migration, seed demo agents and auto-assign existing members by ZIP:
+
+```bash
+docker compose exec app php /var/www/html/core/artisan toapp:seed-agents
+```
+
+Demo agents `agent1`–`agent3` (license `AG-DEMO-001`, ZIPs 90210–90212) use the default password in the seeder. Only seed them on test servers, never in production.
+
+Seed sample insurance products for Check Insure:
+
+```bash
+docker compose exec app php /var/www/html/core/artisan toapp:seed-products
+```
+
+## Agent chat (Pusher)
+
+Set in production env:
+
+```text
+BROADCAST_DRIVER=pusher
+PUSHER_APP_ID=...
+PUSHER_APP_KEY=...
+PUSHER_APP_SECRET=...
+PUSHER_APP_CLUSTER=mt1
+```
+
+Without Pusher, agent chat falls back to 5-second polling automatically.
+
 If your hosting panel has a cron UI, use the same command there. After launch, check the admin cron page and confirm `last_cron` updates.
 
 ## Fresh database
 
 The production compose file imports `install/toapp_fresh.sql` only when the database volume is empty. This is the correct path for a brand-new launch.
 
-Temporary admin account after a fresh install:
+A fresh install creates the `admin` account. Do not keep credentials in this file.
+Set a new password right after the first deploy:
 
-```text
-URL: https://your-real-domain.com/admin
-Username: admin
-Password: Adm-0b265256c18d!
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml exec app \
+  php /var/www/html/core/artisan tinker --execute="App\Models\Admin::where('username','admin')->update(['password'=>bcrypt(readline('New password: '))]);"
 ```
-
-Change this password immediately after first login.
 
 If you need to reset a test deployment and destroy all production data, stop the stack and remove the project volumes:
 

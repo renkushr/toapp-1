@@ -70,11 +70,12 @@ class ReferralCommissionService
 
     private function rulesForPlan(int $planId)
     {
+        // Package referral bonuses use package_commission rules only: a rule set
+        // for this package wins over the global (plan_id = null) rule set.
+        // deposit_commission rules are never used here.
         foreach ([
             ['package_commission', $planId],
             ['package_commission', null],
-            ['deposit_commission', $planId],
-            ['deposit_commission', null],
         ] as [$type, $rulePlanId]) {
             $rules = Referral::query()
                 ->where('status', Status::ENABLE)
@@ -101,6 +102,9 @@ class ReferralCommissionService
 
     private function creditUpline(User $upline, User $buyer, Investment $investment, float $amount, float $percent, int $level): Transaction
     {
+        // Re-read the upline under a row lock (we are inside payForInvestment's
+        // transaction) so a concurrent balance change is not overwritten.
+        $upline = User::whereKey($upline->id)->lockForUpdate()->firstOrFail();
         $upline->balance += $amount;
         $upline->save();
 
@@ -111,7 +115,7 @@ class ReferralCommissionService
         $transaction->charge = 0;
         $transaction->trx_type = '+';
         $transaction->remark = 'referral_commission';
-        $transaction->details = sprintf('Level %d commission %.2f%% from %s package purchase', $level, $percent, $buyer->username ?: $buyer->email);
+        $transaction->details = sprintf('Level %d referral fee %.2f%% from %s package purchase', $level, $percent, $buyer->username ?: $buyer->email);
         $transaction->trx = getTrx();
         $transaction->save();
 

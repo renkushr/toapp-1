@@ -7,8 +7,11 @@ use App\Models\AdminAuditLog;
 use App\Models\Investment;
 use App\Models\Transaction;
 use App\Models\UserLogin;
+use App\Models\Agent;
+use App\Services\AgentReportService;
 use App\Services\ReferralCommissionService;
 use App\Support\AdminAudit;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -29,7 +32,7 @@ class ReportController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.reports.transactions', [
-            'pageTitle' => 'Transaction Reports',
+            'pageTitle' => __('Transaction Reports'),
             'transactions' => $transactions,
             'remarks' => $remarks,
         ]);
@@ -85,8 +88,18 @@ class ReportController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.reports.investments', [
-            'pageTitle' => 'Investment Reports',
+            'pageTitle' => __('Investment Reports'),
             'investments' => $investments,
+        ]);
+    }
+
+    public function showInvestment(Investment $investment)
+    {
+        $investment->load(['user', 'plan']);
+
+        return view('toapp_admin.reports.investment_show', [
+            'pageTitle' => __('Review Investment'),
+            'investment' => $investment,
         ]);
     }
 
@@ -125,6 +138,11 @@ class ReportController extends Controller
         abort_unless($investment->status == Status::INVESTMENT_PENDING, 422);
 
         $commissionCount = DB::transaction(function () use ($investment) {
+            // Re-check under a lock so a double click cannot approve twice.
+            $locked = Investment::whereKey($investment->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status == Status::INVESTMENT_PENDING, 422);
+            $investment->setRawAttributes($locked->getAttributes(), true);
+
             $investment->status = Status::RUNNING;
             $investment->approved_at = now();
             $investment->approved_by = auth('admin')->id();
@@ -141,7 +159,9 @@ class ReportController extends Controller
             'commission_levels_paid' => $commissionCount,
         ]);
 
-        return back()->with('status', "Investment approved. {$commissionCount} referral commission level(s) paid.");
+        return redirect()
+            ->route('toapp.admin.reports.investments.show', $investment)
+            ->with('status', "Investment approved. {$commissionCount} referral fee level(s) paid.");
     }
 
     public function rejectInvestment(Request $request, Investment $investment)
@@ -153,12 +173,17 @@ class ReportController extends Controller
         ]);
 
         DB::transaction(function () use ($investment, $validated) {
+            // Re-check under a lock so a double click cannot refund twice.
+            $locked = Investment::whereKey($investment->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status == Status::INVESTMENT_PENDING, 422);
+            $investment->setRawAttributes($locked->getAttributes(), true);
+
             $investment->status = Status::INVESTMENT_REJECTED;
             $investment->rejected_at = now();
             $investment->rejection_reason = $validated['reason'];
             $investment->save();
 
-            $user = $investment->user;
+            $user = User::whereKey($investment->user_id)->lockForUpdate()->firstOrFail();
             $user->balance += $investment->amount;
             $user->save();
 
@@ -180,7 +205,9 @@ class ReportController extends Controller
             'reason' => $validated['reason'],
         ]);
 
-        return back()->with('status', 'Investment rejected and balance refunded.');
+        return redirect()
+            ->route('toapp.admin.reports.investments.show', $investment)
+            ->with('status', 'Investment rejected and balance refunded.');
     }
 
     protected function investmentQuery(Request $request)
@@ -205,7 +232,7 @@ class ReportController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.reports.logins', [
-            'pageTitle' => 'Login Reports',
+            'pageTitle' => __('Login Reports'),
             'logins' => $logins,
         ]);
     }
@@ -250,6 +277,100 @@ class ReportController extends Controller
             });
     }
 
+    public function agents(Request $request, AgentReportService $reports)
+    {
+        $days = max(0, (int) $request->input('days', 30));
+        $since = $reports->periodStart($days);
+        $rows = $reports->summariesForAllAgents($since, $request->string('search')->toString() ?: null);
+
+        return view('toapp_admin.reports.agents', [
+            'pageTitle' => __('Agent Reports'),
+            'rows' => $rows,
+            'totals' => $reports->aggregateTotals($rows),
+            'days' => $days,
+        ]);
+    }
+
+    public function showAgent(Request $request, Agent $agent, AgentReportService $reports)
+    {
+        $days = max(0, (int) $request->input('days', 30));
+        $since = $reports->periodStart($days);
+
+        return view('toapp_admin.reports.agent_show', [
+            'pageTitle' => __('Agent Report: :name', ['name' => $agent->name]),
+            'agent' => $agent,
+            'metrics' => $reports->summaryForAgent($agent, $since),
+            'days' => $days,
+        ]);
+    }
+
+    public function agentsExport(Request $request, AgentReportService $reports)
+    {
+        $days = max(0, (int) $request->input('days', 30));
+        $since = $reports->periodStart($days);
+        $rows = $reports->summariesForAllAgents($since, $request->string('search')->toString() ?: null);
+
+        return response()->streamDownload(function () use ($rows, $days) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, [
+                'Agent',
+                'License',
+                'Email',
+                'Status',
+                'Clients',
+                'Active Clients',
+                'Approved Clients',
+                'Active Products',
+                'Investment Sales Count',
+                'Investment Sales Amount',
+                'Investment Pending Count',
+                'Investment Pending Amount',
+                'Insurance Confirmed Count',
+                'Insurance Confirmed Annual',
+                'Agent Fee %',
+                'Platform Fee Amount',
+                'Insurance Pipeline',
+                'Client Logins',
+                'Chat Messages (Client)',
+                'Chat Messages (Agent)',
+                'Conversations',
+                'Period Days',
+            ]);
+
+            foreach ($rows as $row) {
+                $agent = $row['agent'];
+                $metrics = $row['metrics'];
+
+                fputcsv($handle, [
+                    $agent->name,
+                    $agent->license_no,
+                    $agent->email,
+                    $agent->status ? 'Active' : 'Inactive',
+                    $metrics['clients_total'],
+                    $metrics['clients_active'],
+                    $metrics['clients_approved'],
+                    $metrics['active_products'],
+                    $metrics['investment_sales_count'],
+                    $metrics['investment_sales_amount'],
+                    $metrics['investment_pending_count'],
+                    $metrics['investment_pending_amount'],
+                    $metrics['insurance_confirmed_count'],
+                    $metrics['insurance_confirmed_annual'],
+                    $metrics['agent_fee_percent'],
+                    $metrics['platform_fee_amount'],
+                    $metrics['insurance_pipeline_count'],
+                    $metrics['logins_count'],
+                    $metrics['chat_messages_user'],
+                    $metrics['chat_messages_agent'],
+                    $metrics['conversations_count'],
+                    $days,
+                ]);
+            }
+
+            fclose($handle);
+        }, 'agent-reports-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv']);
+    }
+
     public function audits(Request $request)
     {
         $audits = AdminAuditLog::with('admin')
@@ -267,7 +388,7 @@ class ReportController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.reports.audits', [
-            'pageTitle' => 'Admin Audit Logs',
+            'pageTitle' => __('Admin Audit Logs'),
             'audits' => $audits,
         ]);
     }

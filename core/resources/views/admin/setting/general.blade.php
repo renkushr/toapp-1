@@ -69,17 +69,6 @@
                                     <option value="3" @selected(gs('currency_format') == Status::CUR_SYM)>@lang('Show Currency Symbol Only')</option>
                                 </select>
                             </div>
-
-                            <div class="col-sm-12">
-                                <div class="form-group">
-                                    <label>@lang('Referral Commission')</label>
-                                    <div class="input-group">
-                                        <input class="form-control" name="deposit_commission" type="text"
-                                            value="{{ getAmount(gs('deposit_commission')) }}" required>
-                                        <span class="input-group-text">%</span>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
 
                         <div class="form-group">

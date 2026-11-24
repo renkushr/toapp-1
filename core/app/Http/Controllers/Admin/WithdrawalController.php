@@ -6,7 +6,9 @@ use App\Constants\Status;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Models\Withdrawal;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WithdrawalController extends Controller
 {
@@ -122,13 +124,14 @@ class WithdrawalController extends Controller
     public function reject(Request $request)
     {
         $request->validate(['id' => 'required|integer']);
-        $withdraw = Withdrawal::where('id',$request->id)->where('status',Status::PAYMENT_PENDING)->with('user')->firstOrFail();
+        DB::beginTransaction();
+        $withdraw = Withdrawal::where('id',$request->id)->where('status',Status::PAYMENT_PENDING)->lockForUpdate()->firstOrFail();
 
         $withdraw->status = Status::PAYMENT_REJECT;
         $withdraw->admin_feedback = $request->details;
         $withdraw->save();
 
-        $user = $withdraw->user;
+        $user = User::whereKey($withdraw->user_id)->lockForUpdate()->firstOrFail();
         $user->balance += $withdraw->amount;
         $user->save();
 
@@ -142,6 +145,7 @@ class WithdrawalController extends Controller
         $transaction->details = 'Refunded for withdrawal rejection';
         $transaction->trx = $withdraw->trx;
         $transaction->save();
+        DB::commit();
 
         notify($user, 'WITHDRAW_REJECT', [
             'method_name' => $withdraw->method->name,

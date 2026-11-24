@@ -5,18 +5,21 @@
 @section('content')
     <div class="auth-surface">
         <div class="auth-shell">
-            <div class="auth-topbar auth-topbar--end">
-                <a class="auth-link" href="{{ route('user.register') }}">@lang('Create account')</a>
+            <div class="auth-topbar">
+                <a class="auth-back" href="{{ route('home') }}" aria-label="@lang('Back to home')">
+                    <i class="las la-arrow-left"></i>
+                </a>
+                <a class="auth-link" href="{{ route('user.register') }}">@lang('Create Account')</a>
             </div>
 
             <div class="auth-brand">
-                <img src="{{ asset('assets/global/img/tologo.png') }}" alt="To-app logo">
+                <img src="{{ asset('assets/global/img/tologo.png') }}" alt="To-App logo">
             </div>
 
             <div class="auth-card">
                 <div class="auth-card__header">
                     <span class="auth-eyebrow">@lang('Welcome back')</span>
-                    <h1 class="auth-title">@lang('Log in to To-app')</h1>
+                    <h1 class="auth-title">@lang('Log in to To-App')</h1>
                     <p class="auth-copy">@lang('Use your email or username to continue to your dashboard.')</p>
                 </div>
 
@@ -49,7 +52,7 @@
                         <div class="auth-field">
                             <div class="auth-label-row">
                                 <label class="auth-label" for="password-toggle">@lang('Password')</label>
-                                <a class="auth-link" href="{{ url('user/password/reset') }}">@lang('Forgot password?')</a>
+                                <a class="auth-link" href="{{ route('user.password.request') }}">@lang('Forgot password?')</a>
                             </div>
                             <div class="auth-password-wrap">
                                 <input
@@ -70,13 +73,15 @@
                         @include('partials.captcha')
 
                         <button type="submit" class="auth-submit" data-loading-text="@lang('Logging in...')">
-                            @lang('Login')
+                            @lang('Log In')
                         </button>
                     </form>
 
+                    @include($activeTemplate . 'partials.mobile_shortcut')
+
                     <p class="auth-footer-text">
                         @lang('New here?')
-                        <a class="auth-link" href="{{ route('user.register') }}">@lang('Create an account')</a>
+                        <a class="auth-link" href="{{ route('user.register') }}">@lang('Create Account')</a>
                     </p>
                 </div>
             </div>

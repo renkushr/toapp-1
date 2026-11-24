@@ -11,14 +11,21 @@ use App\Models\GatewayCurrency;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
+    /**
+     * Only manual methods (code >= 1000: transfer outside the system, upload a
+     * proof, admin approves) are allowed. Automatic gateways are disabled.
+     */
+    public const MANUAL_METHOD_MIN_CODE = 1000;
+
     public function deposit()
     {
         $gatewayCurrency = GatewayCurrency::whereHas('method', function ($gate) {
             $gate->where('status', Status::ENABLE);
-        })->with('method')->orderby('name')->get();
+        })->where('method_code', '>=', self::MANUAL_METHOD_MIN_CODE)->with('method')->orderby('name')->get();
         $pageTitle = 'Deposit Methods';
         return view('Template::user.payment.deposit', compact('gatewayCurrency', 'pageTitle'));
     }
@@ -35,7 +42,8 @@ class PaymentController extends Controller
         $user = auth()->user();
         $gate = GatewayCurrency::whereHas('method', function ($gate) {
             $gate->where('status', Status::ENABLE);
-        })->where('method_code', $request->gateway)->where('currency', $request->currency)->first();
+        })->where('method_code', '>=', self::MANUAL_METHOD_MIN_CODE)
+            ->where('method_code', $request->gateway)->where('currency', $request->currency)->first();
         if (!$gate) {
             $notify[] = ['error', 'Invalid gateway'];
             return back()->withNotify($notify);
@@ -76,9 +84,13 @@ class PaymentController extends Controller
         $track   = session()->get('Track');
         $deposit = Deposit::where('trx', $track)->where('status', Status::PAYMENT_INITIATE)->orderBy('id', 'DESC')->with('gateway')->firstOrFail();
 
-        if ($deposit->method_code >= 1000) {
+        if ($deposit->method_code >= self::MANUAL_METHOD_MIN_CODE) {
             return to_route('user.deposit.manual.confirm');
         }
+
+        // Automatic gateways are disabled.
+        $notify[] = ['error', 'This payment method is no longer available.'];
+        return to_route('user.deposit.index')->withNotify($notify);
 
 
         $dirName = $deposit->gateway->alias;
@@ -109,47 +121,41 @@ class PaymentController extends Controller
 
     public static function userDataUpdate($deposit, $isManual = null)
     {
-        if ($deposit->status == Status::PAYMENT_INITIATE || $deposit->status == Status::PAYMENT_PENDING) {
-            $deposit->status = Status::PAYMENT_SUCCESS;
-            $deposit->save();
+        // Claim the deposit and update balances under row locks so duplicate or
+        // concurrent IPN callbacks can only credit a deposit once.
+        $user = DB::transaction(function () use ($deposit) {
+            $locked = Deposit::whereKey($deposit->id)->lockForUpdate()->first();
+            if (!$locked || !in_array((int) $locked->status, [Status::PAYMENT_INITIATE, Status::PAYMENT_PENDING], true)) {
+                return null;
+            }
 
-            $user           = User::find($deposit->user_id);
-            $user->balance += $deposit->amount;
+            $locked->status = Status::PAYMENT_SUCCESS;
+            $locked->save();
+
+            $user           = User::whereKey($locked->user_id)->lockForUpdate()->firstOrFail();
+            $user->balance += $locked->amount;
             $user->save();
 
-            $methodName = $deposit->methodName();
-
             $transaction               = new Transaction();
-            $transaction->user_id      = $deposit->user_id;
-            $transaction->amount       = $deposit->amount;
+            $transaction->user_id      = $locked->user_id;
+            $transaction->amount       = $locked->amount;
             $transaction->post_balance = $user->balance;
-            $transaction->charge       = $deposit->charge;
+            $transaction->charge       = $locked->charge;
             $transaction->trx_type     = '+';
-            $transaction->details      = 'Deposit Via ' . $methodName;
-            $transaction->trx          = $deposit->trx;
+            $transaction->details      = 'Deposit Via ' . $locked->methodName();
+            $transaction->trx          = $locked->trx;
             $transaction->remark       = 'deposit';
             $transaction->save();
 
+            // Referral bonuses are paid only on approved package purchases
+            // (ReferralCommissionService), never on deposits.
 
-            $general  = gs();
-            $referral = User::where('id', $user->ref_by)->first();
+            return $user;
+        });
 
-            if ($referral) {
-                
-                $referralAmount     = ($deposit->amount * $general->deposit_commission) / 100;
-                $referral->balance += $referralAmount;
-                $referral->save();
-
-                $transaction               = new Transaction();
-                $transaction->user_id      = $referral->id;
-                $transaction->amount       = $referralAmount;
-                $transaction->post_balance = getAmount($referral->balance);
-                $transaction->charge       = 0;
-                $transaction->trx_type     = '+';
-                $transaction->details      = 'Deposit Commission from ' . $user->username;
-                $transaction->trx          = $deposit->trx;
-                $transaction->save();
-            }
+        if ($user) {
+            $deposit->status = Status::PAYMENT_SUCCESS;
+            $methodName = $deposit->methodName();
 
             if (!$isManual) {
                 $adminNotification            = new AdminNotification();

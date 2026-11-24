@@ -1,9 +1,50 @@
+# Security: the web root is the repository root, so block every internal
+# directory and sensitive file type. Only index.php, assets/, check-insure/,
+# downloads/, manifests, service workers and offline pages are public.
+<IfModule mod_alias.c>
+    RedirectMatch 404 ^/(core|install|deploy|apk|docs|scripts|\.git)(/|$)
+</IfModule>
+
+<FilesMatch "(^\.|\.(sql|md|sh|ya?ml|lock|log|keystore|jks|bak|py|ini|dist)$|^(Dockerfile.*|composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml)$)">
+    Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    <IfModule mod_mime.c>
+        AddType application/manifest+json .webmanifest
+        AddType text/javascript .js
+        AddType application/vnd.android.package-archive .apk
+    </IfModule>
+
+    <IfModule mod_headers.c>
+        <FilesMatch "^service-worker\.js$">
+            Header set Cache-Control "no-cache, no-store, must-revalidate"
+            Header set Service-Worker-Allowed "/"
+        </FilesMatch>
+        <FilesMatch "^service-worker-admin\.js$">
+            Header set Cache-Control "no-cache, no-store, must-revalidate"
+            Header set Service-Worker-Allowed "/adto-app/"
+        </FilesMatch>
+        <FilesMatch "^service-worker-agent\.js$">
+            Header set Cache-Control "no-cache, no-store, must-revalidate"
+            Header set Service-Worker-Allowed "/agent/"
+        </FilesMatch>
+        <FilesMatch "\.webmanifest$">
+            Header set Cache-Control "no-cache, must-revalidate"
+        </FilesMatch>
+    </IfModule>
+
+    # Route Check Insure Laravel app (physical check-insure/ folder also holds static assets)
+    RewriteRule ^check-insure/?$ index.php [L]
+    RewriteCond %{REQUEST_URI} ^/check-insure/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
@@ -19,8 +60,4 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 
-    <Files .env>
-        Order allow,deny
-        Deny from all
-    </Files>
 </IfModule>

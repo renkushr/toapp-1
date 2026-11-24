@@ -35,7 +35,6 @@ class GeneralSettingController extends Controller
             'timezone'           => 'required|integer',
             'currency_format'    => 'required|in:1,2,3',
             'paginate_number'    => 'required|integer',
-            'deposit_commission' => 'required|numeric|gt:0',
         ]);
 
         $timezones = timezone_identifiers_list();
@@ -49,7 +48,6 @@ class GeneralSettingController extends Controller
         $general->base_color         = str_replace('#', '', $request->base_color);
         $general->secondary_color    = str_replace('#', '', $request->secondary_color);
         $general->currency_format    = $request->currency_format;
-        $general->deposit_commission = $request->deposit_commission;
         $general->save();
 
         $timezoneFile = config_path('timezone.php');

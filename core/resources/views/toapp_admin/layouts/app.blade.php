@@ -1,51 +1,93 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $pageTitle ?? 'Admin' }} - To-app</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ $pageTitle ?? 'Admin' }} - TOAPP</title>
     <link rel="shortcut icon" type="image/png" href="{{ siteFavicon() }}">
-    <link rel="stylesheet" href="{{ asset('assets/global/css/bootstrap/bootstrap.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/global/css/line-awesome.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/admin_new/css/app.css') }}">
+    @include('partials.pwa_head', [
+        'pwaName' => 'TOAPP Admin',
+        'pwaManifest' => asset('manifest-admin.webmanifest'),
+        'pwaTheme' => '#206bc4',
+        'pwaBackground' => '#f1f5f9',
+    ])
+    @include('partials.tabler_assets')
+    @stack('styles')
 </head>
-<body class="ta-admin-body">
-    @php
-        $currentAdmin = auth('admin')->user();
-    @endphp
-    <div class="ta-shell">
+<body class="has-portal-footer">
+    @php $currentAdmin = auth('admin')->user(); @endphp
+    <div class="page">
         @include('toapp_admin.partials.sidebar')
-        <main class="ta-main">
-            <header class="ta-topbar">
-                <div>
-                    <span class="ta-kicker">To-app Admin</span>
-                    <h1>{{ $pageTitle ?? 'Dashboard' }}</h1>
+
+        <div class="page-wrapper">
+            <div class="page-header d-print-none">
+                <div class="container-xl">
+                    <div class="portal-page-header">
+                        <div class="portal-page-header__title">
+                            <div class="page-pretitle">@lang('Operations')</div>
+                            <h2 class="page-title">{{ __($pageTitle ?? 'Dashboard') }}</h2>
+                        </div>
+                        <div class="portal-page-header__actions d-print-none">
+                            <div class="portal-user-chip">
+                                <span class="avatar avatar-sm">{{ strtoupper(substr($currentAdmin->username ?? 'A', 0, 1)) }}</span>
+                                <span class="portal-user-chip__meta">
+                                    <strong class="d-block" style="font-size: 0.85rem;">{{ $currentAdmin->username ?? 'admin' }}</strong>
+                                    <small class="text-secondary">{{ $currentAdmin?->roleLabel() ?? __('Admin') }}</small>
+                                </span>
+                                <form action="{{ route('toapp.admin.logout') }}" method="POST" class="ms-1">
+                                    @csrf
+                                    <button class="btn btn-ghost-secondary btn-icon btn-sm" type="submit" title="@lang('Logout')">
+                                        <i class="ti ti-logout"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            @include('partials.language_switcher', ['variant' => 'portal'])
+                        </div>
+                    </div>
                 </div>
-                <div class="ta-topbar-actions">
-                    <span class="ta-admin-chip">
-                        <strong>{{ $currentAdmin->username ?? 'admin' }}</strong>
-                        <small>{{ $currentAdmin?->roleLabel() ?? 'Admin' }}</small>
-                    </span>
-                    <form action="{{ route('toapp.admin.logout') }}" method="POST">
-                        @csrf
-                        <button class="ta-icon-btn" type="submit" title="Logout">
-                            <i class="las la-sign-out-alt"></i>
-                        </button>
-                    </form>
+            </div>
+
+            <div class="page-body">
+                <div class="container-xl">
+                    @if(session('status'))
+                        <div class="alert alert-success alert-dismissible" role="alert">
+                            {{ session('status') }}
+                            <a class="btn-close" data-bs-dismiss="alert" aria-label="@lang('Close')"></a>
+                        </div>
+                    @endif
+
+                    @if(session('error'))
+                        <div class="alert alert-danger alert-dismissible" role="alert">
+                            {{ session('error') }}
+                            <a class="btn-close" data-bs-dismiss="alert" aria-label="@lang('Close')"></a>
+                        </div>
+                    @endif
+
+                    @if($errors->any())
+                        <div class="alert alert-danger alert-dismissible" role="alert">
+                            {{ $errors->first() }}
+                            <a class="btn-close" data-bs-dismiss="alert" aria-label="@lang('Close')"></a>
+                        </div>
+                    @endif
+
+                    @yield('content')
+
+                    @include('partials.site_copyright', ['copyrightVariant' => 'portal'])
                 </div>
-            </header>
-
-            @if(session('status'))
-                <div class="ta-alert ta-alert-success">{{ session('status') }}</div>
-            @endif
-
-            @if($errors->any())
-                <div class="ta-alert ta-alert-danger">{{ $errors->first() }}</div>
-            @endif
-
-            @yield('content')
-        </main>
+            </div>
+        </div>
     </div>
-    <script src="{{ asset('assets/global/js/bootstrap/bootstrap.bundle.min.js') }}"></script>
+
+    @include('partials.cookie_consent')
+    @include('partials.language_switcher_assets')
+
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.4.0/dist/js/tabler.min.js" defer></script>
+    @stack('script-lib')
+    @stack('scripts')
+    @include('partials.pwa_scripts', [
+        'pwaServiceWorker' => asset('service-worker-admin.js'),
+        'pwaScope' => '/adto-app/',
+        'pwaInstallUi' => false,
+    ])
 </body>
 </html>

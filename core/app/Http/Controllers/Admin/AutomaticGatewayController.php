@@ -40,6 +40,8 @@ class AutomaticGatewayController extends Controller
 
     public function update(Request $request, $code)
     {
+        abort(403, 'Automatic payment gateways are disabled. Payments happen outside the system.');
+
 
         $gateway = Gateway::where('code',$code)->firstOrFail();
         $this->gatewayValidator($request)->validate();
@@ -111,6 +113,8 @@ class AutomaticGatewayController extends Controller
 
     public function status($id)
     {
+        abort(403, 'Automatic payment gateways are disabled. Payments happen outside the system.');
+
         return Gateway::changeStatus($id);
     }
 

@@ -9,7 +9,10 @@ use App\Models\AdminNotification;
 use App\Models\Transaction;
 use App\Models\Withdrawal;
 use App\Models\WithdrawMethod;
+use App\Services\WithdrawBalanceService;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class WithdrawController extends Controller
 {
@@ -44,16 +47,19 @@ class WithdrawController extends Controller
         ];
     }
 
-    public function withdrawMoney()
+    public function withdrawMoney(WithdrawBalanceService $withdrawBalance)
     {
+        $user = auth()->user();
         $withdrawMethod = WithdrawMethod::active()->get();
         $pageTitle = 'Withdraw Money';
         $paypal = WithdrawMethod::active()->where('id','=',1)->get();
         $bank = WithdrawMethod::active()->where('id','=',54)->get();
-        return view('Template::user.withdraw.methods', compact('pageTitle','withdrawMethod','paypal','bank'));
+        $withdrawSummary = $withdrawBalance->summaryFor($user);
+
+        return view('Template::user.withdraw.methods', compact('pageTitle','withdrawMethod','paypal','bank', 'withdrawSummary'));
     }
 
-    public function withdrawStore(Request $request)
+    public function withdrawStore(Request $request, WithdrawBalanceService $withdrawBalance)
     {
         $request->validate([
             'method_code' => 'required',
@@ -61,6 +67,13 @@ class WithdrawController extends Controller
         ]);
         $method = WithdrawMethod::where('id', $request->method_code)->active()->firstOrFail();
         $user = auth()->user();
+
+        $eligibility = $withdrawBalance->canWithdraw($user, (float) $request->amount);
+        if (!$eligibility['ok']) {
+            $notify[] = ['error', $eligibility['message']];
+            return back()->withNotify($notify)->withInput($request->all());
+        }
+
         if ($request->amount < $method->min_limit) {
             $notify[] = ['error', 'Your requested amount is smaller than minimum amount'];
             return back()->withNotify($notify)->withInput($request->all());
@@ -111,7 +124,7 @@ class WithdrawController extends Controller
 
 
 
-    public function withdrawSubmit(Request $request)
+    public function withdrawSubmit(Request $request, WithdrawBalanceService $withdrawBalance)
     {
         $withdraw = Withdrawal::with('method','user')->where('trx', session()->get('wtrx'))->where('status', Status::PAYMENT_INITIATE)->orderBy('id','desc')->firstOrFail();
 
@@ -121,13 +134,28 @@ class WithdrawController extends Controller
         }
 
         $formData = @$method->form->form_data ?? [];
+        $user = $withdraw->user ?? auth()->user();
 
         $formProcessor = new FormProcessor();
         $validationRule = $formProcessor->valueValidation($formData);
-        $request->validate($validationRule);
-        $userData = $formProcessor->processFormData($request, $formData);
 
-        $user = auth()->user();
+        if (!empty($formData)) {
+            $request->validate($validationRule);
+            $userData = $formProcessor->processFormData($request, $formData);
+        } else {
+            if (!$user->hasPayoutSetup()) {
+                $notify[] = ['error', 'Please save your payout details before withdrawing.'];
+                return to_route('user.bank.setting')->withNotify($notify);
+            }
+
+            if (!$user->payoutMethodMatches($method->name)) {
+                $notify[] = ['error', 'Your saved payout method does not match the selected withdrawal method.'];
+                return back()->withNotify($notify)->withInput($request->all());
+            }
+
+            $userData = $user->payoutInformationPayload();
+        }
+
         if ($user->ts) {
             $response = verifyG2fa($user,$request->authenticator_code);
             if (!$response) {
@@ -136,27 +164,49 @@ class WithdrawController extends Controller
             }
         }
 
-        if ($withdraw->amount > $user->balance) {
-            $notify[] = ['error', 'Your request amount is larger then your current balance.'];
+        // Lock the user and the withdrawal so two sessions cannot both pass the
+        // balance check, or submit the same withdrawal twice.
+        $result = DB::transaction(function () use ($withdraw, $userData, $withdrawBalance) {
+            $user = User::whereKey($withdraw->user_id)->lockForUpdate()->firstOrFail();
+            $locked = Withdrawal::whereKey($withdraw->id)->lockForUpdate()->firstOrFail();
+
+            if ((int) $locked->status !== Status::PAYMENT_INITIATE) {
+                return ['ok' => false, 'message' => 'This withdrawal has already been submitted.'];
+            }
+
+            $eligibility = $withdrawBalance->canWithdraw($user, (float) $locked->amount);
+            if (!$eligibility['ok']) {
+                return $eligibility;
+            }
+
+            $locked->status = Status::PAYMENT_PENDING;
+            $locked->withdraw_information = $userData;
+            $locked->save();
+
+            $user->balance -= $locked->amount;
+            $user->save();
+
+            $transaction = new Transaction();
+            $transaction->user_id = $locked->user_id;
+            $transaction->amount = $locked->amount;
+            $transaction->post_balance = $user->balance;
+            $transaction->charge = $locked->charge;
+            $transaction->trx_type = '-';
+            $transaction->details = 'Withdraw request via ' . $withdraw->method->name;
+            $transaction->trx = $locked->trx;
+            $transaction->remark = 'withdraw';
+            $transaction->save();
+
+            return ['ok' => true, 'user' => $user];
+        });
+
+        if (!$result['ok']) {
+            $notify[] = ['error', $result['message']];
             return back()->withNotify($notify)->withInput($request->all());
         }
 
-        $withdraw->status = Status::PAYMENT_PENDING;
-        $withdraw->withdraw_information = $userData;
-        $withdraw->save();
-        $user->balance  -=  $withdraw->amount;
-        $user->save();
-
-        $transaction = new Transaction();
-        $transaction->user_id = $withdraw->user_id;
-        $transaction->amount = $withdraw->amount;
-        $transaction->post_balance = $user->balance;
-        $transaction->charge = $withdraw->charge;
-        $transaction->trx_type = '-';
-        $transaction->details = 'Withdraw request via ' . $withdraw->method->name;
-        $transaction->trx = $withdraw->trx;
-        $transaction->remark = 'withdraw';
-        $transaction->save();
+        $user = $result['user'];
+        $withdraw->refresh();
 
         $adminNotification = new AdminNotification();
         $adminNotification->user_id = $user->id;

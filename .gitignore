@@ -43,3 +43,9 @@ yarn-error.log
 /.idea/
 /.vscode/
 /.fleet/
+
+# Real data dumps and the template web installer must never be committed
+/install/*
+!/install/toapp_fresh.sql
+*.keystore
+*.jks

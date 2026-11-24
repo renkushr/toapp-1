@@ -13,14 +13,17 @@ class MethodController extends Controller
     public function index()
     {
         return view('toapp_admin.methods.index', [
-            'pageTitle' => 'Payment Methods',
-            'depositGateways' => Gateway::with('singleCurrency')->orderBy('code')->get(),
+            'pageTitle' => __('Payment Methods'),
+            // Automatic gateways (code < 1000) are disabled system-wide.
+            'depositGateways' => Gateway::with('singleCurrency')->where('code', '>=', 1000)->orderBy('code')->get(),
             'withdrawMethods' => WithdrawMethod::orderBy('name')->get(),
         ]);
     }
 
     public function updateDepositGateway(Request $request, Gateway $gateway)
     {
+        abort_if($gateway->code < 1000, 403, 'Automatic payment gateways are disabled.');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -48,7 +51,27 @@ class MethodController extends Controller
             $currency->save();
         }
 
-        return back()->with('status', 'Deposit gateway updated.');
+        return redirect()
+            ->route('toapp.admin.methods.deposit.edit', $gateway)
+            ->with('status', 'Deposit gateway updated.');
+    }
+
+    public function editDepositGateway(Gateway $gateway)
+    {
+        $gateway->load('singleCurrency');
+
+        return view('toapp_admin.methods.deposit_edit', [
+            'pageTitle' => __('Edit Deposit Gateway'),
+            'gateway' => $gateway,
+        ]);
+    }
+
+    public function editWithdrawMethod(WithdrawMethod $method)
+    {
+        return view('toapp_admin.methods.withdraw_edit', [
+            'pageTitle' => __('Edit Withdrawal Method'),
+            'method' => $method,
+        ]);
     }
 
     public function updateWithdrawMethod(Request $request, WithdrawMethod $method)
@@ -69,11 +92,15 @@ class MethodController extends Controller
         }
         $method->save();
 
-        return back()->with('status', 'Withdrawal method updated.');
+        return redirect()
+            ->route('toapp.admin.methods.withdraw.edit', $method)
+            ->with('status', 'Withdrawal method updated.');
     }
 
     public function toggleDepositGateway(Gateway $gateway)
     {
+        abort_if($gateway->code < 1000, 403, 'Automatic payment gateways are disabled.');
+
         $gateway->status = $gateway->status == Status::ENABLE ? Status::DISABLE : Status::ENABLE;
         $gateway->save();
 

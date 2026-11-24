@@ -10,6 +10,9 @@ use App\Models\Frontend;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Services\Investor\Mail\InvestorMailer;
+use App\Services\Investor\Mail\LegacySystemInvestorMailer;
+use App\Services\Investor\Mail\LogInvestorMailer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
@@ -23,6 +26,14 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         Builder::mixin(new Searchable);
+
+        $this->app->singleton(InvestorMailer::class, function () {
+            return match ((string) config('toapp.investor_mail_driver', 'legacy')) {
+                'log' => new LogInvestorMailer(),
+                // Future providers (ses, postmark, resend): add cases here.
+                default => new LegacySystemInvestorMailer(),
+            };
+        });
     }
 
     /**
@@ -87,6 +98,14 @@ class AppServiceProvider extends ServiceProvider
 
         if (gs('force_ssl')) {
             \URL::forceScheme('https');
+        }
+
+        // Multi-domain: absolute URLs follow the Host that served the request.
+        if (! $this->app->runningInConsole()) {
+            $root = request()->getSchemeAndHttpHost();
+            if ($root) {
+                \URL::forceRootUrl($root);
+            }
         }
 
 

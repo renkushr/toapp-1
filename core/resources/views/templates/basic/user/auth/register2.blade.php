@@ -97,10 +97,12 @@ border-radius:5px;
      
         <div>
             <div style="text-align:left;margin-top:-75px" >
+            <a href="{{ route('user.register') }}" aria-label="@lang('Back')">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" style="margin-left:24px">
 <path d="M7 15H27C27.2652 15 27.5196 15.1054 27.7071 15.2929C27.8946 15.4804 28 15.7348 28 16C28 16.2652 27.8946 16.5196 27.7071 16.7071C27.5196 16.8946 27.2652 17 27 17H7C6.73478 17 6.48043 16.8946 6.29289 16.7071C6.10536 16.5196 6 16.2652 6 16C6 15.7348 6.10536 15.4804 6.29289 15.2929C6.48043 15.1054 6.73478 15 7 15Z" fill="#AEE1F4"/>
 <path d="M7.41396 16L15.708 24.292C15.8957 24.4798 16.0012 24.7345 16.0012 25C16.0012 25.2656 15.8957 25.5202 15.708 25.708C15.5202 25.8958 15.2655 26.0013 15 26.0013C14.7344 26.0013 14.4797 25.8958 14.292 25.708L5.29196 16.708C5.19883 16.6151 5.12494 16.5048 5.07453 16.3833C5.02412 16.2618 4.99817 16.1315 4.99817 16C4.99817 15.8685 5.02412 15.7382 5.07453 15.6167C5.12494 15.4952 5.19883 15.3849 5.29196 15.292L14.292 6.292C14.4797 6.10423 14.7344 5.99874 15 5.99874C15.2655 5.99874 15.5202 6.10423 15.708 6.292C15.8957 6.47977 16.0012 6.73445 16.0012 7C16.0012 7.26555 15.8957 7.52023 15.708 7.708L7.41396 16Z" fill="#AEE1F4"/>
 </svg>
+            </a>
 <p style="background: var(--light-blue, linear-gradient(180deg, #18ABCF 0%, #1E84F4 100%));
 background-clip: text;
 -webkit-background-clip: text;
@@ -108,7 +110,7 @@ background-clip: text;
 font-size: 20px;
 font-style: normal;
 font-weight: 700;
-line-height: normal;margin-top:-20px">Create  Account</p>
+line-height: normal;margin-top:-20px">@lang('Create Account')</p>
 
 <p style="text-align:center;color: #252525;
 
@@ -116,7 +118,7 @@ font-family: Poppins;
 font-size: 16px;
 font-style: normal;
 font-weight: 400;
-line-height: normal;margin-top:-20px">Please fill your information</p>
+line-height: normal;margin-top:-20px">@lang('Please fill your information')</p>
             </div>
          <div style="padding:5% 50px">
       
@@ -125,13 +127,13 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
                 <div>
                     <div style="margin-bottom:40px;" >
                     <div class="form-profile">
-                            <p class="text-center" style="color: #252525;"><strong>Gender</strong></p>
+                            <p class="text-center" style="color: #252525;"><strong>@lang('Gender')</strong></p>
 
                             <div class="row g-lg-4 g-sm-3 g-2" >
                                 <div class="col-6 pay" data-sex="1">
                                     <div class="btn  gender" style="border:solid;border-width:1px" >
                                         <img class="icons svg-js" src="../../img/icons/icon-male.svg" alt="">
-                                        <span>male</span>
+                                        <span>@lang('Male')</span>
                                         
 </div>
                                 </div>
@@ -139,7 +141,7 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
                                 <div class="col-6 pay" data-sex="2">
                                     <div class="btn  gender" style="border:solid;border-width:1px" >
                                         <img class="icons svg-js" src="../../img/icons/icon-female.svg" alt="">
-                                        <span>female</span>
+                                        <span>@lang('Female')</span>
                                        
 </div>
                                 </div>
@@ -155,7 +157,7 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
                                 <div class="col-4 pay" data-sex="1">
                                   
                                     <select name="cars" class="bday"  id="cars">
-                                         <option>MM</option>
+                                         <option>@lang('MM')</option>
                                      </select>
                                         
 
@@ -164,7 +166,7 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
                                 <div class="col-4 pay" data-sex="2">
                                 
                                     <select name="cars" class="bday"  id="cars">
-                                         <option>DD</option>
+                                         <option>@lang('DD')</option>
                                      </select>
                                        
 
@@ -173,7 +175,7 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
                                 <div class="col-4 pay" data-sex="2">
                                
                                     <select name="cars" class="bday"  id="cars">
-                                         <option>YYYY</option>
+                                         <option>@lang('YYYY')</option>
                                      </select>
                                        
 
@@ -182,7 +184,7 @@ line-height: normal;margin-top:-20px">Please fill your information</p>
 
 
                     <div style="margin-bottom:12px;margin-top:25%" >
-                        <label class="label">@lang('Zip Code')</label>
+                        <label class="label">@lang('ZIP code')</label>
                         <div style="margin-top:9px">
                         <input   type="text" class="form--control box" name="zip"  required>
                          </div>
@@ -209,7 +211,7 @@ font-family: Poppins;
 font-size: 14px;
 font-style: normal;
 font-weight: 400;
-line-height: normal;margin-top:20px;margin-top:25%">Last Step</span>
+line-height: normal;margin-top:20px;margin-top:25%">@lang('Last Step')</span>
                     
                     <button type="submit" style="border-radius: 8px;width: 100%;
 height: 60px;

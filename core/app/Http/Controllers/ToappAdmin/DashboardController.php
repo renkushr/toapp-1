@@ -19,6 +19,7 @@ class DashboardController extends Controller
         $stats = [
             'users' => User::count(),
             'pending_users' => User::approvalPending()->count(),
+            'unassigned_users' => User::withoutAgent()->count(),
             'active_users' => User::active()->count(),
             'plans' => Plan::count(),
             'pending_investments' => Investment::where('status', Status::INVESTMENT_PENDING)->count(),
@@ -36,7 +37,7 @@ class DashboardController extends Controller
         $recentWithdrawals = Withdrawal::with(['user', 'method'])->latest()->take(5)->get();
 
         return view('toapp_admin.dashboard', [
-            'pageTitle' => 'Control Center',
+            'pageTitle' => __('Control Center'),
             'stats' => $stats,
             'recentUsers' => $recentUsers,
             'recentTransactions' => $recentTransactions,

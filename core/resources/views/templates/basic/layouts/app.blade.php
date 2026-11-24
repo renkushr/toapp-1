@@ -3,28 +3,43 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title> {{ gs()->siteName(__($pageTitle)) }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
+    <title>{{ gs()->siteName(__($pageTitle ?? '')) }}</title>
     @include('partials.seo')
     <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@100;200;300;400;500;600;700&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
-  
-<title>To APP</title>  
-  
-<link href="{{ asset('assets/global/css/bootstrap/bootstrap.min.css')}}" rel="stylesheet">     
-<link href="{{ asset('assets/global/css/aos.css')}}" rel="stylesheet">     
-<link href="{{ asset('assets/global/css/jquery.fancybox.css')}}" rel="stylesheet">    
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link href="{{ asset('assets/global/css/bootstrap/bootstrap.min.css')}}" rel="stylesheet">
+<link href="{{ asset('assets/global/css/aos.css')}}" rel="stylesheet">
+<link href="{{ asset('assets/global/css/jquery.fancybox.css')}}" rel="stylesheet">
 <link href="{{ asset('assets/global/css/jquery.scrollbar.css')}}" rel="stylesheet">
 <link href="{{ asset('assets/global/css/line-awesome.min.css')}}" rel="stylesheet">
 <link href="{{ asset('assets/global/css/global.css')}}" rel="stylesheet">
+@include('partials.pwa_head', [
+    'pwaName' => gs('site_name') ?: 'To-App',
+    'pwaTheme' => '#1268f3',
+    'pwaBackground' => '#e8f2f8',
+])
     @stack('style-lib')
     @stack('style')
-   
+
 </head>
 @php echo loadExtension('google-analytics') @endphp
 
-<body>
+@php
+    $showUserFooterNav = auth()->check()
+        && (request()->routeIs('user.*') || request()->routeIs('ticket.*'))
+        && !request()->routeIs(
+            'user.authorization',
+            'user.approval.pending',
+            'user.send.verify.code',
+            'user.verify.email',
+            'user.verify.mobile',
+            'user.2fa.verify'
+        );
+@endphp
+<body @class(['has-user-footer-nav' => $showUserFooterNav])>
 
     <div class="preloader">
         <div class="preloader-container">
@@ -36,10 +51,18 @@
     @yield('panel')
 
     @auth
-        @if (request()->routeIs('user.*') || request()->routeIs('ticket.*'))
+        @if ($showUserFooterNav)
             @include($activeTemplate . 'partials.footer')
+        @else
+            @include('partials.site_copyright')
         @endif
+    @else
+        @unless (request()->routeIs('home'))
+            @include('partials.site_copyright')
+        @endunless
     @endauth
+
+    @include('partials.cookie_consent')
 
    
     <script src="{{ asset('assets/global/js/jquery-3.4.1.min.js ') }}"></script>  
@@ -57,6 +80,11 @@
     @if (gs('pn'))
         @include('partials.push_script')
     @endif
+    @auth
+        @if ($showUserFooterNav)
+            @include($activeTemplate . 'partials.user_chat_notifications')
+        @endif
+    @endauth
     @stack('script')
     <script>
         (function() {
@@ -124,6 +152,9 @@
 
         })(jQuery);
     </script>
+    @include('partials.pwa_scripts')
+    @include('partials.user_pwa_install_assets')
+    @include('partials.language_switcher_assets')
 </body>
 
 </html>

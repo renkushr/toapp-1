@@ -8,10 +8,10 @@
                     <i class="las la-arrow-left"></i>
                 </a>
                 <a class="app-brand" href="{{ route('user.home') }}">
-                    <img src="{{ siteLogo() }}" alt="To-app">
+                    <img src="{{ siteLogo() }}" alt="To-App">
                     <span>@lang('Settings')</span>
                 </a>
-                <a class="app-icon-btn" href="{{ route('ticket.open') }}" aria-label="@lang('Support')">
+                <a class="app-icon-btn" href="{{ route('user.call') }}" aria-label="@lang('Contact support')">
                     <i class="las la-headset"></i>
                 </a>
             </div>
@@ -68,7 +68,7 @@
                     <span class="app-list-icon"><i class="las la-university"></i></span>
                     <div class="app-list-body">
                         <strong>@lang('Withdraw methods')</strong>
-                        <span>@lang('View active payout methods and limits')</span>
+                        <span>@lang('Save PayPal or bank details for payouts')</span>
                     </div>
                     <i class="las la-angle-right"></i>
                 </a>
@@ -82,24 +82,36 @@
                     <i class="las la-angle-right"></i>
                 </a>
 
-                <a class="app-list-item" href="{{ route('ticket.index') }}">
-                    <span class="app-list-icon"><i class="las la-comments"></i></span>
-                    <div class="app-list-body">
-                        <strong>@lang('Support tickets')</strong>
-                        <span>@lang('Follow up on previous support requests')</span>
-                    </div>
-                    <i class="las la-angle-right"></i>
-                </a>
-
                 <a class="app-list-item" href="{{ route('user.call') }}">
                     <span class="app-list-icon"><i class="las la-headset"></i></span>
                     <div class="app-list-body">
                         <strong>@lang('Contact support')</strong>
-                        <span>@lang('Open live help if you need a human')</span>
+                        <span>@lang('Chat or email our support team')</span>
                     </div>
                     <i class="las la-angle-right"></i>
                 </a>
 
+                <a class="app-list-item" href="{{ route('about.us') }}">
+                    <span class="app-list-icon"><i class="las la-info-circle"></i></span>
+                    <div class="app-list-body">
+                        <strong>@lang('About Us')</strong>
+                        <span>@lang('Learn more about who we are and what we do.')</span>
+                    </div>
+                    <i class="las la-angle-right"></i>
+                </a>
+            </div>
+
+            <div class="app-section-title mt-4">
+                <div>
+                    <h2>@lang('Language')</h2>
+                    <p>@lang('Choose language')</p>
+                </div>
+            </div>
+            <div class="app-list-card" style="padding: 14px 16px;">
+                @include('partials.language_switcher', ['variant' => 'user'])
+            </div>
+
+            <div class="app-list-card mt-3">
                 <a class="app-list-item" href="{{ route('user.logout') }}">
                     <span class="app-list-icon" style="color:#dc2626; background: rgba(220, 38, 38, .1);"><i class="las la-sign-out-alt"></i></span>
                     <div class="app-list-body">

@@ -15,7 +15,7 @@ class ReferralController extends Controller
     public function index(Request $request)
     {
         $rules = Referral::with('plan')
-            ->whereIn('commission_type', ['package_commission', 'deposit_commission'])
+            ->where('commission_type', 'package_commission')
             ->when($request->filled('plan_id'), function ($query) use ($request) {
                 $request->plan_id === 'global'
                     ? $query->whereNull('plan_id')
@@ -41,7 +41,7 @@ class ReferralController extends Controller
             ->withQueryString();
 
         return view('toapp_admin.referrals.index', [
-            'pageTitle' => 'Referral System',
+            'pageTitle' => __('Referral System'),
             'plans' => Plan::orderBy('name')->get(),
             'rules' => $rules,
             'commissions' => $commissions,
@@ -56,7 +56,7 @@ class ReferralController extends Controller
 
         return response()->streamDownload(function () use ($commissions) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['TRX', 'Earner', 'Earner Email', 'Source Member', 'Source Email', 'Package', 'Level', 'Percent', 'Base Amount', 'Commission Amount', 'Paid At']);
+            fputcsv($handle, ['TRX', 'Earner', 'Earner Email', 'Source Member', 'Source Email', 'Package', 'Level', 'Percent', 'Base Amount', 'Referral Fee Amount', 'Paid At']);
 
             foreach ($commissions as $commission) {
                 fputcsv($handle, [
@@ -76,6 +76,14 @@ class ReferralController extends Controller
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    public function createRule()
+    {
+        return view('toapp_admin.referrals.create_rule', [
+            'pageTitle' => __('New Referral Rule'),
+            'plans' => Plan::orderBy('name')->get(),
+        ]);
     }
 
     public function storeRule(Request $request)
@@ -106,7 +114,9 @@ class ReferralController extends Controller
             'status' => $rule->status,
         ]);
 
-        return back()->with('status', 'Referral rule saved successfully.');
+        return redirect()
+            ->route('toapp.admin.referrals.index')
+            ->with('status', 'Referral rule saved successfully.');
     }
 
     public function destroyRule(Referral $referral)

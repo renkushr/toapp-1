@@ -8,7 +8,7 @@
                 <i class="las la-arrow-left"></i>
             </a>
             <a class="app-brand" href="{{ route('user.home') }}">
-                <img src="{{ siteLogo() }}" alt="To-app">
+                <img src="{{ siteLogo() }}" alt="To-App">
                 <span>@lang('Profile')</span>
             </a>
             <a class="app-icon-btn" href="{{ route('ticket.open') }}" aria-label="@lang('Support')">
@@ -58,7 +58,7 @@
                 </label>
 
                 <label class="app-field">
-                    <span>@lang('Zip code')</span>
+                    <span>@lang('ZIP code')</span>
                     <input type="text" name="zipcode" value="{{ old('zipcode', $user->zipcode) }}" class="form-control" required>
                 </label>
 

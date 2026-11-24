@@ -25,6 +25,8 @@ COPY deploy/php-production.ini /usr/local/etc/php/conf.d/99-production.ini
 COPY deploy/entrypoint.prod.sh /usr/local/bin/toapp-entrypoint
 
 RUN chmod +x /usr/local/bin/toapp-entrypoint \
+    && rm -rf install apk deploy docs scripts .git .env .env.* core/.env core/.env.* \
+        Dockerfile Dockerfile.prod docker-compose*.yml *.md \
     && mkdir -p core/storage/framework/cache/data core/storage/framework/sessions core/storage/framework/views core/storage/logs core/bootstrap/cache \
     && cd core \
     && composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader \

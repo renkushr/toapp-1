@@ -50,6 +50,16 @@ return [
             'driver' => 'session',
             'provider' => 'admins',
         ],
+
+        'agent' => [
+            'driver' => 'session',
+            'provider' => 'agents',
+        ],
+
+        'investor' => [
+            'driver' => 'session',
+            'provider' => 'investors',
+        ],
     ],
 
     /*
@@ -77,6 +87,14 @@ return [
         'admins' => [
             'driver' => 'eloquent',
             'model' => App\Models\Admin::class,
+        ],
+        'agents' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Agent::class,
+        ],
+        'investors' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Investor::class,
         ],
 
         // 'users' => [
@@ -114,6 +132,12 @@ return [
         'admins' => [
             'provider' => 'admins',
             'table' => 'admin_password_resets',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+        'investors' => [
+            'provider' => 'investors',
+            'table' => 'investor_password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,
         ],
