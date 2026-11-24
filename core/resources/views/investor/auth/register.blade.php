@@ -2,8 +2,8 @@
 
 @section('content')
 <span class="inv-auth__kicker">@lang('Invitation only')</span>
-<h2>@lang('Create Investor account')</h2>
-<p class="inv-lead">@lang('Enter the email and one-time code from your invitation email.')</p>
+<h2>@lang('Enter the invitation code')</h2>
+<p class="inv-lead">@lang('Use the email and one-time code from your invitation.')</p>
 
 @if($errors->any())
     <div class="inv-alert inv-alert--err">{{ $errors->first() }}</div>
@@ -19,11 +19,11 @@
     @csrf
     <div class="inv-field">
         <label for="email">@lang('Email')</label>
-        <input id="email" class="inv-input" type="email" name="email" value="{{ $email }}" required>
+        <input id="email" class="inv-input" type="email" name="email" value="{{ $email }}" required placeholder="name@company.com">
     </div>
     <div class="inv-field">
         <label for="code">@lang('Invitation code')</label>
-        <input id="code" class="inv-input" type="text" name="code" value="{{ $code }}" required>
+        <input id="code" class="inv-input" type="text" name="code" value="{{ $code }}" required placeholder="XXXX-XXXX-XXXX" style="letter-spacing:.12em;font-weight:700;">
     </div>
     <div class="row g-2">
         <div class="col-6">

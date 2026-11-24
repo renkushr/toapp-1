@@ -2,15 +2,12 @@
 
 @section('content')
 <header class="inv-page-head">
-    <div class="inv-page-head__bar" aria-hidden="true"></div>
-    <div>
-        <p class="inv-page-head__kicker">@lang('Holdings')</p>
-        <h1>@lang('Portfolio')</h1>
-        <p>@lang('Active packages and request history. Export as CSV when you need a ledger copy.')</p>
-        <div class="inv-actions">
-            <a class="inv-btn inv-btn--primary" href="{{ route('investor.packages.index') }}">@lang('Add package')</a>
-            <a class="inv-btn inv-btn--ghost" href="{{ route('investor.portfolio.export') }}">@lang('Export CSV')</a>
-        </div>
+    <p class="inv-page-head__kicker">@lang('Holdings')</p>
+    <h1>@lang('Portfolio')</h1>
+    <p>@lang('Active packages and request history.')</p>
+    <div class="inv-actions">
+        <a class="inv-btn inv-btn--primary" href="{{ route('investor.packages.index') }}">@lang('Add package')</a>
+        <a class="inv-btn inv-btn--ghost" href="{{ route('investor.portfolio.export') }}">@lang('Export CSV')</a>
     </div>
 </header>
 

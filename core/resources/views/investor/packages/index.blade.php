@@ -2,12 +2,9 @@
 
 @section('content')
 <header class="inv-page-head">
-    <div class="inv-page-head__bar" aria-hidden="true"></div>
-    <div>
-        <p class="inv-page-head__kicker">@lang('Catalog')</p>
-        <h1>@lang('Investment packages')</h1>
-        <p>@lang('Select a package, set an amount in USD (multiples of $100), then continue to payment.')</p>
-    </div>
+    <p class="inv-page-head__kicker">@lang('Catalog')</p>
+    <h1>@lang('Investment packages')</h1>
+    <p>@lang('Select a package, set an amount in USD, then continue to payment.')</p>
 </header>
 
 <div class="inv-package-list">

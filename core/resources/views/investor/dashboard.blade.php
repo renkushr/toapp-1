@@ -2,15 +2,12 @@
 
 @section('content')
 <header class="inv-page-head">
-    <div class="inv-page-head__bar" aria-hidden="true"></div>
-    <div>
-        <p class="inv-page-head__kicker">@lang('Overview')</p>
-        <h1>@lang('Hello'), {{ $investor->firstname ?: __('Investor') }}</h1>
-        <p>@lang('Track funded packages and open new requests from this desk — not the member insurance app.')</p>
-        <div class="inv-actions">
-            <a class="inv-btn inv-btn--primary" href="{{ route('investor.packages.index') }}">@lang('Browse packages')</a>
-            <a class="inv-btn inv-btn--ghost" href="{{ route('investor.portfolio.index') }}">@lang('Open portfolio')</a>
-        </div>
+    <p class="inv-page-head__kicker">@lang('Overview')</p>
+    <h1>@lang('Hello'), {{ $investor->firstname ?: __('Investor') }}</h1>
+    <p>@lang('Track funded packages and open new requests from this desk.')</p>
+    <div class="inv-actions">
+        <a class="inv-btn inv-btn--primary" href="{{ route('investor.packages.index') }}">@lang('Browse packages')</a>
+        <a class="inv-btn inv-btn--ghost" href="{{ route('investor.portfolio.index') }}">@lang('Open portfolio')</a>
     </div>
 </header>
 
