@@ -47,9 +47,28 @@
                         <select name="email_method" id="emailMethod" class="form-select">
                             <option value="php" @selected($method === 'php')>@lang('PHP Mail')</option>
                             <option value="smtp" @selected($method === 'smtp')>@lang('SMTP (Gmail / Resend / others)')</option>
+                            <option value="ses" @selected($method === 'ses')>@lang('Amazon SES API (HTTPS)')</option>
                             <option value="sendgrid" @selected($method === 'sendgrid')>@lang('SendGrid API')</option>
                             <option value="mailjet" @selected($method === 'mailjet')>@lang('Mailjet API')</option>
                         </select>
+                    </div>
+
+                    <div class="col-12 email-panel" data-panel="ses" @if($method !== 'ses') hidden @endif>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">@lang('Region')</label>
+                                <input type="text" name="region" class="form-control" value="{{ old('region', $mail->region ?? 'ap-southeast-2') }}" placeholder="ap-southeast-2">
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label">@lang('Access key ID')</label>
+                                <input type="text" name="access_key" class="form-control" value="{{ old('access_key', $mail->access_key ?? '') }}" placeholder="AKIA..." autocomplete="off">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">@lang('Secret access key')</label>
+                                <input type="password" name="secret_key" class="form-control" value="{{ old('secret_key', $mail->secret_key ?? '') }}" placeholder="@lang('IAM secret access key')" autocomplete="new-password">
+                                <div class="form-hint">@lang('Uses HTTPS (port 443). Do not paste SES SMTP password here — create an IAM Access Key.')</div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="col-12 email-panel" data-panel="smtp" @if($method !== 'smtp') hidden @endif>

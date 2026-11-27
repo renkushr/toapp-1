@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ToappAdmin\CmsPageController;
+use App\Http\Controllers\ToappAdmin\AgentApplicationController;
+use App\Http\Controllers\ToappAdmin\AgentCatalogController;
 use App\Http\Controllers\ToappAdmin\AgentController;
 use App\Http\Controllers\ToappAdmin\AuthController;
 use App\Http\Controllers\ToappAdmin\AdminUserController;
@@ -118,6 +120,22 @@ Route::middleware('toapp.admin')->group(function () {
     Route::post('/agents', [AgentController::class, 'store'])->middleware('toapp.admin.can:agents')->name('agents.store');
     Route::get('/agents/{agent}/edit', [AgentController::class, 'edit'])->middleware('toapp.admin.can:agents')->name('agents.edit');
     Route::put('/agents/{agent}', [AgentController::class, 'update'])->middleware('toapp.admin.can:agents')->name('agents.update');
+
+    Route::get('/agent-applications', [AgentApplicationController::class, 'index'])->middleware('toapp.admin.can:agents')->name('agent_applications.index');
+    Route::get('/agent-applications/files/{file}', [\App\Http\Controllers\SecureAttachmentController::class, 'agentApplicationFile'])->middleware('toapp.admin.can:agents')->name('agent_applications.files.download');
+    Route::get('/agent-applications/{application}', [AgentApplicationController::class, 'show'])->middleware('toapp.admin.can:agents')->name('agent_applications.show');
+    Route::get('/agent-applications/{application}/chat', [AgentApplicationController::class, 'chat'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat');
+    Route::post('/agent-applications/{application}/chat', [AgentApplicationController::class, 'sendChat'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat.send');
+    Route::get('/agent-applications/{application}/chat/messages', [AgentApplicationController::class, 'chatMessages'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat.messages');
+    Route::post('/agent-applications/{application}/approve', [AgentApplicationController::class, 'approve'])->middleware('toapp.admin.can:agents')->name('agent_applications.approve');
+    Route::post('/agent-applications/{application}/reject', [AgentApplicationController::class, 'reject'])->middleware('toapp.admin.can:agents')->name('agent_applications.reject');
+
+    Route::get('/agent-catalog/states', [AgentCatalogController::class, 'states'])->middleware('toapp.admin.can:agents')->name('agent_catalog.states');
+    Route::post('/agent-catalog/states', [AgentCatalogController::class, 'storeState'])->middleware('toapp.admin.can:agents')->name('agent_catalog.states.store');
+    Route::put('/agent-catalog/states/{state}', [AgentCatalogController::class, 'updateState'])->middleware('toapp.admin.can:agents')->name('agent_catalog.states.update');
+    Route::get('/agent-catalog/languages', [AgentCatalogController::class, 'languages'])->middleware('toapp.admin.can:agents')->name('agent_catalog.languages');
+    Route::post('/agent-catalog/languages', [AgentCatalogController::class, 'storeLanguage'])->middleware('toapp.admin.can:agents')->name('agent_catalog.languages.store');
+    Route::put('/agent-catalog/languages/{language}', [AgentCatalogController::class, 'updateLanguage'])->middleware('toapp.admin.can:agents')->name('agent_catalog.languages.update');
 
     Route::get('/support', [SupportController::class, 'index'])->middleware('toapp.admin.can:support')->name('support.index');
     Route::get('/support/{ticket}', [SupportController::class, 'show'])->middleware('toapp.admin.can:support')->name('support.show');

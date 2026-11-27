@@ -2,7 +2,19 @@
 	email ftgamedevelope@gmail.com
 }
 
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
 to-app.com, www.to-app.com {
+	import security_headers
 	encode zstd gzip
 	reverse_proxy app:80 {
 		header_up X-Forwarded-Proto {scheme}
@@ -16,6 +28,7 @@ check-insure.com {
 }
 
 www.check-insure.com {
+	import security_headers
 	encode zstd gzip
 
 	# Homepage opens Check Insure portal
@@ -30,6 +43,7 @@ www.check-insure.com {
 
 # Investor portal — same Docker app, dedicated host
 investor.to-app.com {
+	import security_headers
 	encode zstd gzip
 	reverse_proxy app:80 {
 		header_up X-Forwarded-Proto {scheme}
@@ -40,6 +54,7 @@ investor.to-app.com {
 
 # Agent portal — same Docker app, dedicated host
 agto-app.com, www.agto-app.com {
+	import security_headers
 	encode zstd gzip
 
 	redir / /agent 302
@@ -53,6 +68,7 @@ agto-app.com, www.agto-app.com {
 
 # Admin portal — path /adto-app on tonkow.com
 tonkow.com, www.tonkow.com {
+	import security_headers
 	encode zstd gzip
 
 	redir / /adto-app 302

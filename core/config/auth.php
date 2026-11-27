@@ -60,6 +60,11 @@ return [
             'driver' => 'session',
             'provider' => 'investors',
         ],
+
+        'agent_applicant' => [
+            'driver' => 'session',
+            'provider' => 'agent_applicants',
+        ],
     ],
 
     /*
@@ -95,6 +100,10 @@ return [
         'investors' => [
             'driver' => 'eloquent',
             'model' => App\Models\Investor::class,
+        ],
+        'agent_applicants' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\AgentApplicant::class,
         ],
 
         // 'users' => [

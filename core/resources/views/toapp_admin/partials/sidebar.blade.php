@@ -120,6 +120,25 @@
                 @endif
                 @if($admin?->canAccess('agents'))
                     <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('toapp.admin.agent_applications.*') || request()->routeIs('toapp.admin.agent_catalog.*') ? 'active' : '' }}" href="{{ route('toapp.admin.agent_applications.index') }}">
+                            <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="ti ti-user-plus"></i></span>
+                            <span class="nav-link-title">@lang('Agent Applications')</span>
+                            @php
+                                $pendingAgentApps = 0;
+                                try {
+                                    if (\Illuminate\Support\Facades\Schema::hasTable('agent_applications')) {
+                                        $pendingAgentApps = \App\Models\AgentApplication::whereIn('status', ['pending', 'interviewing'])->count();
+                                    }
+                                } catch (\Throwable $e) {
+                                    $pendingAgentApps = 0;
+                                }
+                            @endphp
+                            @if($pendingAgentApps)
+                                <span class="badge bg-orange text-orange-fg ms-auto">{{ $pendingAgentApps }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('toapp.admin.agents.*') ? 'active' : '' }}" href="{{ route('toapp.admin.agents.index') }}">
                             <span class="nav-link-icon d-md-none d-lg-inline-block"><i class="ti ti-id-badge-2"></i></span>
                             <span class="nav-link-title">@lang('Agents')</span>

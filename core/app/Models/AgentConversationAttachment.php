@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 
 class AgentConversationAttachment extends Model
 {
@@ -15,7 +16,11 @@ class AgentConversationAttachment extends Model
 
     public function url(): string
     {
-        return asset(getFilePath('agentChat') . '/' . $this->file);
+        return URL::temporarySignedRoute(
+            'secure.agent_chat.attachment',
+            now()->addHours(6),
+            ['attachment' => $this->id]
+        );
     }
 
     public function isImage(): bool

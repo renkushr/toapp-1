@@ -17,6 +17,11 @@ class CronController extends Controller
 {
     public function cron()
     {
+        $expected = (string) config('toapp.cron_key', env('CRON_KEY', ''));
+        if ($expected !== '') {
+            abort_unless(hash_equals($expected, (string) request()->query('key', '')), 403);
+        }
+
         $general            = gs();
         $general->last_cron = now();
         $general->save();

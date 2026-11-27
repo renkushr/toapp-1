@@ -79,7 +79,7 @@ class SettingController extends Controller
     public function updateEmail(Request $request)
     {
         $request->validate([
-            'email_method' => ['required', 'in:php,smtp,sendgrid,mailjet'],
+            'email_method' => ['required', 'in:php,smtp,ses,sendgrid,mailjet'],
             'email_from' => ['nullable', 'email', 'max:120'],
             'email_from_name' => ['nullable', 'string', 'max:255'],
             'en' => ['nullable', 'boolean'],
@@ -88,18 +88,22 @@ class SettingController extends Controller
             'username' => ['required_if:email_method,smtp', 'nullable', 'string', 'max:120'],
             'password' => ['required_if:email_method,smtp', 'nullable', 'string', 'max:255'],
             'enc' => ['required_if:email_method,smtp', 'nullable', 'in:ssl,tls'],
+            'region' => ['required_if:email_method,ses', 'nullable', 'string', 'max:40'],
+            'access_key' => ['required_if:email_method,ses', 'nullable', 'string', 'max:128'],
             'appkey' => ['required_if:email_method,sendgrid', 'nullable', 'string', 'max:255'],
             'public_key' => ['required_if:email_method,mailjet', 'nullable', 'string', 'max:255'],
-            'secret_key' => ['required_if:email_method,mailjet', 'nullable', 'string', 'max:255'],
+            'secret_key' => ['required_if:email_method,mailjet,ses', 'nullable', 'string', 'max:255'],
         ], [
             'host.required_if' => 'SMTP host is required.',
             'port.required_if' => 'SMTP port is required.',
             'username.required_if' => 'SMTP username is required.',
             'password.required_if' => 'SMTP password is required.',
             'enc.required_if' => 'SMTP encryption is required.',
+            'region.required_if' => 'SES region is required.',
+            'access_key.required_if' => 'SES access key is required.',
             'appkey.required_if' => 'SendGrid app key is required.',
             'public_key.required_if' => 'Mailjet public key is required.',
-            'secret_key.required_if' => 'Mailjet secret key is required.',
+            'secret_key.required_if' => 'Secret key is required.',
         ]);
 
         $method = $request->email_method;
@@ -133,6 +137,13 @@ class SettingController extends Controller
                 'enc' => $request->enc,
                 'username' => $username,
                 'password' => $password,
+            ];
+        } elseif ($method === 'ses') {
+            $data = [
+                'name' => 'ses',
+                'region' => trim((string) ($request->region ?: 'ap-southeast-2')),
+                'access_key' => trim((string) $request->access_key),
+                'secret_key' => trim((string) $request->secret_key),
             ];
         } elseif ($method === 'sendgrid') {
             $data = [

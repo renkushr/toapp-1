@@ -23,7 +23,10 @@ return [
     'investor_route_mode' => env('INVESTOR_ROUTE_MODE', 'path'),
 
     // When true, investors can complete checkout with the built-in "Test pay" provider (no Stripe/PayPal).
-    'investor_allow_test_payments' => filter_var(env('INVESTOR_ALLOW_TEST_PAYMENTS', true), FILTER_VALIDATE_BOOL),
+    'investor_allow_test_payments' => filter_var(env('INVESTOR_ALLOW_TEST_PAYMENTS', false), FILTER_VALIDATE_BOOL),
+
+    // Optional shared secret for /cron?key=... (recommended in production)
+    'cron_key' => env('CRON_KEY', ''),
 
     'investor_checkout_minutes' => (int) env('INVESTOR_CHECKOUT_MINUTES', 60),
 

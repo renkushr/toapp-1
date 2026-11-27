@@ -3,6 +3,7 @@
 namespace App\Notify;
 use App\Notify\NotifyProcess;
 use App\Notify\Notifiable;
+use App\Services\Mail\AmazonSesApiClient;
 use Mailjet\Client;
 use Mailjet\Resources;
 use PHPMailer\PHPMailer\Exception;
@@ -64,6 +65,7 @@ class Email extends NotifyProcess implements Notifiable{
 		$methods = [
 			'php'=>'sendPhpMail',
 			'smtp'=>'sendSmtpMail',
+			'ses'=>'sendSesApiMail',
 			'sendgrid'=>'sendSendGridMail',
 			'mailjet'=>'sendMailjetMail',
 		];
@@ -117,6 +119,22 @@ class Email extends NotifyProcess implements Notifiable{
         $mail->Subject = $this->subject;
         $mail->Body    = $this->finalMessage;
         $mail->send();
+	}
+
+	protected function sendSesApiMail(){
+		$config = gs('mail_config');
+		$from = $this->getEmailFrom();
+		(new AmazonSesApiClient())->sendHtml(
+			(string) ($config->region ?? 'ap-southeast-2'),
+			(string) ($config->access_key ?? ''),
+			(string) ($config->secret_key ?? ''),
+			(string) $from['email'],
+			(string) $from['name'],
+			(string) $this->email,
+			(string) $this->receiverName,
+			(string) $this->subject,
+			(string) $this->finalMessage
+		);
 	}
 
 	protected function sendSendGridMail(){
@@ -176,7 +194,7 @@ class Email extends NotifyProcess implements Notifiable{
         // Prefer global Email settings — SendGrid/Mailjet reject unverified template From addresses.
         $globalFrom = gs('email_from');
         $method = gs('mail_config')->name ?? '';
-        if (in_array($method, ['sendgrid', 'mailjet', 'smtp'], true) && !empty($globalFrom)) {
+        if (in_array($method, ['sendgrid', 'mailjet', 'smtp', 'ses'], true) && !empty($globalFrom)) {
             $this->sentFrom = $globalFrom;
         } else {
             $this->sentFrom = $this->template->email_sent_from_address ?? $globalFrom;

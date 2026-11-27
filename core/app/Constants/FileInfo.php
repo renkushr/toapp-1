@@ -39,6 +39,9 @@ class FileInfo
         $data['agentChat'] = [
             'path'      => 'assets/agent_chat',
         ];
+        $data['agentApplication'] = [
+            'path'      => 'assets/agent_applications',
+        ];
         $data['logo_icon'] = [
             'path'      => 'assets/images/logo_icon',
         ];

@@ -3,6 +3,7 @@
 namespace App\Services\Investor\Mail;
 
 use App\Models\InvestorInvitation;
+use App\Services\Mail\AmazonSesApiClient;
 use Illuminate\Support\Facades\Log;
 use Mailjet\Client;
 use Mailjet\Resources;
@@ -12,7 +13,7 @@ use SendGrid\Mail\Mail as SendGridMail;
 
 /**
  * Production mailer: same mail_config as the main To-App notifier
- * (php / smtp / sendgrid / mailjet).
+ * (php / smtp / ses / sendgrid / mailjet).
  */
 class LegacySystemInvestorMailer implements InvestorMailer
 {
@@ -61,10 +62,26 @@ class LegacySystemInvestorMailer implements InvestorMailer
 
         match ($method) {
             'smtp' => $this->sendSmtp($config, $fromEmail, $fromName, $to, $toName, $subject, $html),
+            'ses' => $this->sendSesApi($config, $fromEmail, $fromName, $to, $toName, $subject, $html),
             'sendgrid' => $this->sendSendGrid($config, $fromEmail, $fromName, $to, $toName, $subject, $html),
             'mailjet' => $this->sendMailjet($config, $fromEmail, $fromName, $to, $toName, $subject, $html),
             default => $this->sendPhpMail($fromEmail, $fromName, $to, $subject, $html),
         };
+    }
+
+    protected function sendSesApi(object $config, string $fromEmail, string $fromName, string $to, string $toName, string $subject, string $html): void
+    {
+        (new AmazonSesApiClient())->sendHtml(
+            (string) ($config->region ?? 'ap-southeast-2'),
+            (string) ($config->access_key ?? ''),
+            (string) ($config->secret_key ?? ''),
+            $fromEmail,
+            $fromName,
+            $to,
+            $toName,
+            $subject,
+            $html
+        );
     }
 
     protected function sendSmtp(object $config, string $fromEmail, string $fromName, string $to, string $toName, string $subject, string $html): void

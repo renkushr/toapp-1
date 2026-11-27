@@ -50,6 +50,7 @@ class AgentChatService
                 if ($senderType === 'agent') {
                     broadcast(new UserInboxUpdated($message));
                 }
+                // Interview chat (admin ↔ applicant) uses polling for now.
             }
         } catch (\Throwable $e) {
             report($e);
@@ -146,8 +147,15 @@ class AgentChatService
 
     public function markReadForRecipient(AgentConversation $conversation, string $recipientType): void
     {
+        $peerType = match ($recipientType) {
+            'agent' => 'user',
+            'admin' => 'applicant',
+            'applicant' => 'admin',
+            default => 'agent',
+        };
+
         AgentConversationMessage::where('conversation_id', $conversation->id)
-            ->where('sender_type', $recipientType === 'agent' ? 'user' : 'agent')
+            ->where('sender_type', $peerType)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
     }

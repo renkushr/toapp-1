@@ -14,9 +14,33 @@
                             <select name="email_method" class="select2 form-control" data-minimum-results-for-search="-1">
                                 <option value="php" @if (gs('mail_config')->name == 'php') selected @endif>@lang('PHP Mail')</option>
                                 <option value="smtp" @if (gs('mail_config')->name == 'smtp') selected @endif>@lang('SMTP')</option>
+                                <option value="ses" @if (gs('mail_config')->name == 'ses') selected @endif>@lang('Amazon SES API')</option>
                                 <option value="sendgrid" @if (gs('mail_config')->name == 'sendgrid') selected @endif>@lang('SendGrid API')</option>
                                 <option value="mailjet" @if (gs('mail_config')->name == 'mailjet') selected @endif>@lang('Mailjet API')</option>
                             </select>
+                        </div>
+                        <div class="row mt-4 d-none configForm" id="ses">
+                            <div class="col-md-12">
+                                <h6 class="mb-2">@lang('Amazon SES API Configuration')</h6>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>@lang('Region')</label>
+                                    <input type="text" class="form-control" placeholder="ap-southeast-2" name="region" value="{{ gs('mail_config')->region ?? 'ap-southeast-2' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label>@lang('Access Key ID')</label>
+                                    <input type="text" class="form-control" placeholder="AKIA..." name="access_key" value="{{ gs('mail_config')->access_key ?? '' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>@lang('Secret Access Key')</label>
+                                    <input type="text" class="form-control" placeholder="@lang('IAM secret access key')" name="secret_key" value="{{ gs('mail_config')->secret_key ?? '' }}">
+                                </div>
+                            </div>
                         </div>
                         <div class="row mt-4 d-none configForm" id="smtp">
                             <div class="col-md-12">

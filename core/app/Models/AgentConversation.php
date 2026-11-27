@@ -22,6 +22,16 @@ class AgentConversation extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function applicant()
+    {
+        return $this->belongsTo(AgentApplicant::class, 'applicant_id');
+    }
+
+    public function isInterview(): bool
+    {
+        return $this->type === 'interview';
+    }
+
     public function messages()
     {
         return $this->hasMany(AgentConversationMessage::class, 'conversation_id');
@@ -36,14 +46,22 @@ class AgentConversation extends Model
     {
         return $query
             ->where('agent_id', $agent->id)
+            ->where(function ($q) {
+                $q->where('type', 'client')->orWhereNull('type');
+            })
             ->whereHas('user', fn ($user) => $user->forAgentTerritory($agent));
+    }
+
+    public function scopeInterview($query)
+    {
+        return $query->where('type', 'interview');
     }
 
     public static function findOrCreateFor(int $agentId, int $userId): self
     {
         return static::firstOrCreate(
             ['agent_id' => $agentId, 'user_id' => $userId],
-            ['last_message_at' => now()]
+            ['type' => 'client', 'last_message_at' => now()]
         );
     }
 }

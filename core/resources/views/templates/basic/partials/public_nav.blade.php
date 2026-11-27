@@ -4,6 +4,7 @@
     $isGetStarted = request()->routeIs('get.started');
     $isAbout = request()->routeIs('about.us');
     $isContact = request()->routeIs('contact');
+    $isOpportunities = request()->routeIs('opportunities') || request()->routeIs('agent.apply*');
 
     $aboutHref = $isHome ? '#about' : $homeUrl . '#about';
     $servicesHref = $isHome ? '#services' : $homeUrl . '#services';
@@ -111,13 +112,51 @@
             border: 1px solid rgba(18, 104, 243, .22);
         }
 
+        .lp-btn--ghost.is-active {
+            color: #fff;
+            background: linear-gradient(135deg, #0b4f8a, var(--lp-blue));
+            border-color: transparent;
+            box-shadow: 0 10px 22px rgba(11, 79, 138, .22);
+        }
+
         @media (min-width: 900px) {
             .lp-nav__links { display: inline-flex; }
         }
 
+        @media (max-width: 900px) {
+            .lp-nav {
+                gap: .65rem;
+                padding: 10px 12px;
+            }
+            .lp-brand img { width: 78px; }
+            .lp-nav__cta { gap: .4rem; }
+            .lp-btn { min-height: 40px; padding: 0 .85rem; font-size: .82rem; }
+        }
+
         @media (max-width: 640px) {
+            .lp-nav {
+                width: min(1120px, calc(100% - 1rem));
+                margin-top: 8px;
+                gap: .45rem;
+                padding: 8px 10px;
+            }
             .lp-brand strong { display: none; }
-            .lp-nav__cta .lp-btn--ghost { display: none; }
+            .lp-brand img { width: 62px; }
+            .lp-nav__cta .lp-btn--login { display: none; }
+            .lp-nav__cta { gap: .3rem; max-width: calc(100% - 72px); flex-wrap: nowrap; }
+            .lp-btn {
+                min-height: 36px;
+                padding: 0 .7rem;
+                font-size: .74rem;
+                white-space: nowrap;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .lp-nav__cta .lp-btn--ghost:not(.is-active) {
+                padding: 0 .55rem;
+            }
+            .lp-btn { font-size: .7rem; }
         }
     </style>
     @endpush
@@ -136,7 +175,8 @@
     </div>
     <div class="lp-nav__cta">
         @include('partials.language_switcher', ['variant' => 'compact'])
-        <a class="lp-btn lp-btn--ghost" href="{{ route('user.login') }}">@lang('Log In')</a>
+        <a class="lp-btn lp-btn--ghost lp-btn--login" href="{{ route('user.login') }}">@lang('Log In')</a>
+        <a class="lp-btn lp-btn--ghost {{ $isOpportunities ? 'is-active' : '' }}" href="{{ route('opportunities') }}">@lang('Opportunities')</a>
         @if($isGetStarted)
             <a class="lp-btn lp-btn--primary" href="{{ route('user.register') }}">@lang('Create Account')</a>
         @else

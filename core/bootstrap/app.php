@@ -13,6 +13,8 @@ use App\Http\Middleware\RegistrationCheckStep;
 use App\Http\Middleware\ToappAdminAuthenticate;
 use App\Http\Middleware\ToappAdminGuest;
 use App\Http\Middleware\ToappAdminPermission;
+use App\Http\Middleware\AgentApplicantAuthenticate;
+use App\Http\Middleware\AgentApplicantGuest;
 use App\Http\Middleware\ToappAgentAuthenticate;
 use App\Http\Middleware\ToappAgentGuest;
 use App\Http\Middleware\InvestorAuthenticate;
@@ -55,6 +57,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->prefix('agent')
                 ->name('toapp.agent.')
                 ->group(base_path('routes/agent.php'));
+
+            Route::middleware(['web', 'maintenance'])
+                ->prefix('agent-applicant')
+                ->name('agent.applicant.')
+                ->group(base_path('routes/agent_applicant.php'));
 
             $investorMode = (string) config('toapp.investor_route_mode', 'path');
             $investorHost = parse_url((string) config('toapp.investor_url', 'https://investor.to-app.com'), PHP_URL_HOST) ?: 'investor.to-app.com';
@@ -117,6 +124,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\LanguageMiddleware::class,
             \App\Http\Middleware\ActiveTemplateMiddleware::class,
+            \App\Http\Middleware\SecurityHeaders::class,
         ]);
 
         $middleware->alias([
@@ -138,6 +146,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'toapp.admin.can' => ToappAdminPermission::class,
             'toapp.agent' => ToappAgentAuthenticate::class,
             'toapp.agent.guest' => ToappAgentGuest::class,
+            'agent.applicant' => AgentApplicantAuthenticate::class,
+            'agent.applicant.guest' => AgentApplicantGuest::class,
             'investor.auth' => InvestorAuthenticate::class,
             'investor.guest' => InvestorGuest::class,
             'portal.auth' => PortalAuthenticate::class,

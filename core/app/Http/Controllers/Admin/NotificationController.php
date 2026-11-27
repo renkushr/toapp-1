@@ -137,30 +137,37 @@ class NotificationController extends Controller
     public function emailSettingUpdate(Request $request)
     {
         $request->validate([
-            'email_method' => 'required|in:php,smtp,sendgrid,mailjet',
+            'email_method' => 'required|in:php,smtp,ses,sendgrid,mailjet',
             'host' => 'required_if:email_method,smtp',
             'port' => 'required_if:email_method,smtp',
             'username' => 'required_if:email_method,smtp',
             'password' => 'required_if:email_method,smtp',
             'enc' => 'required_if:email_method,smtp',
+            'region' => 'required_if:email_method,ses',
+            'access_key' => 'required_if:email_method,ses',
             'appkey' => 'required_if:email_method,sendgrid',
             'public_key' => 'required_if:email_method,mailjet',
-            'secret_key' => 'required_if:email_method,mailjet',
+            'secret_key' => 'required_if:email_method,mailjet,ses',
         ], [
             'host.required_if' => 'The :attribute is required for SMTP configuration',
             'port.required_if' => 'The :attribute is required for SMTP configuration',
             'username.required_if' => 'The :attribute is required for SMTP configuration',
             'password.required_if' => 'The :attribute is required for SMTP configuration',
             'enc.required_if' => 'The :attribute is required for SMTP configuration',
+            'region.required_if' => 'The :attribute is required for SES configuration',
+            'access_key.required_if' => 'The :attribute is required for SES configuration',
             'appkey.required_if' => 'The :attribute is required for SendGrid configuration',
             'public_key.required_if' => 'The :attribute is required for Mailjet configuration',
-            'secret_key.required_if' => 'The :attribute is required for Mailjet configuration',
+            'secret_key.required_if' => 'The :attribute is required for Mailjet/SES configuration',
         ]);
         if ($request->email_method == 'php') {
             $data['name'] = 'php';
         } else if ($request->email_method == 'smtp') {
             $request->merge(['name' => 'smtp']);
             $data = $request->only('name', 'host', 'port', 'enc', 'username', 'password', 'driver');
+        } else if ($request->email_method == 'ses') {
+            $request->merge(['name' => 'ses']);
+            $data = $request->only('name', 'region', 'access_key', 'secret_key');
         } else if ($request->email_method == 'sendgrid') {
             $request->merge(['name' => 'sendgrid']);
             $data = $request->only('name', 'appkey');
