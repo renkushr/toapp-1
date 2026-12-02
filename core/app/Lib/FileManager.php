@@ -96,6 +96,7 @@ class FileManager
     * @return void
     */
 	public function upload(){
+        $this->path = $this->absolutePath($this->path);
 
         //create the directory if doesn't exists
 		$path = $this->makeDirectory();
@@ -125,6 +126,12 @@ class FileManager
     * @return void
     */
 	protected function uploadImage(){
+        // Avoid Intervention memory spikes for large photos when no resize is required.
+        if (!$this->size && !$this->thumb) {
+            $this->uploadFile();
+            return;
+        }
+
         $manager = new ImageManager(new Driver());
         $image = $manager->read($this->file);
 
@@ -157,6 +164,25 @@ class FileManager
 	}
 
     /**
+     * Resolve upload paths against the site root (sibling of /core),
+     * matching how assets are served in production.
+     */
+    protected function absolutePath(?string $location = null): string
+    {
+        $location = $location ?: $this->path;
+        if (!$location) {
+            return '';
+        }
+        if (str_starts_with($location, DIRECTORY_SEPARATOR) || preg_match('#^[A-Za-z]:[\\\\/]#', $location)) {
+            return rtrim($location, DIRECTORY_SEPARATOR);
+        }
+
+        return rtrim(dirname(base_path()), DIRECTORY_SEPARATOR)
+            . DIRECTORY_SEPARATOR
+            . ltrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $location), DIRECTORY_SEPARATOR);
+    }
+
+    /**
     * Make directory doesn't exists
     * Developer can also call this method statically
     *
@@ -165,8 +191,12 @@ class FileManager
     */
 	public function makeDirectory($location = null){
 		if (!$location) $location = $this->path;
-		if (file_exists($location)) return true;
-    	return mkdir($location, 0755, true);
+        $location = $this->absolutePath($location);
+		if (is_dir($location)) {
+            @chmod($location, 0775);
+            return true;
+        }
+    	return mkdir($location, 0775, true);
 	}
 
     /**
@@ -204,13 +234,14 @@ class FileManager
     */
 	public function removeFile($path = null)
 	{
-		if (!$path) $path = $this->path . '/' . $this->old;
+		if (!$path) $path = $this->absolutePath($this->path) . '/' . $this->old;
+        else $path = $this->absolutePath($path);
 
 	    file_exists($path) && is_file($path) ? @unlink($path) : false;
 
 	    if ($this->thumb) {
-	    	if (!$path) $path = $this->path . '/thumb_' . $this->old;
-	    	file_exists($path) && is_file($path) ? @unlink($path) : false;
+            $thumbPath = $this->absolutePath($this->path) . '/thumb_' . $this->old;
+	    	file_exists($thumbPath) && is_file($thumbPath) ? @unlink($thumbPath) : false;
 	    }
 	}
 

@@ -6,10 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class AgentApplication extends Model
 {
+    // Legacy
     public const STATUS_PENDING = 'pending';
     public const STATUS_INTERVIEWING = 'interviewing';
     public const STATUS_APPROVED = 'approved';
     public const STATUS_REJECTED = 'rejected';
+
+    // New flow
+    public const STATUS_REGISTERED = 'registered';
+    public const STATUS_CONFIRM_INFORMATION = 'confirm_information';
+    public const STATUS_INTERVIEW_CONFIRMATION = 'interview_confirmation';
+    public const STATUS_INTERVIEW_CONFIRMED = 'interview_confirmed';
+    public const STATUS_UNCONFIRMED = 'unconfirmed';
+    public const STATUS_AGENT_CONFIRMED = 'agent_confirmed';
 
     protected $guarded = ['id'];
 
@@ -18,6 +27,10 @@ class AgentApplication extends Model
         'license_expiry' => 'date',
         'rejected_at' => 'datetime',
         'approved_at' => 'datetime',
+        'information_confirmed_at' => 'datetime',
+        'interview_at' => 'datetime',
+        'interview_sent_at' => 'datetime',
+        'interview_confirmed_at' => 'datetime',
     ];
 
     public function applicant()
@@ -60,14 +73,120 @@ class AgentApplication extends Model
         return trim(collect([$this->first_name, $this->middle_name, $this->last_name])->filter()->implode(' '));
     }
 
-    public function statusLabel(): string
+    /**
+     * Normalize legacy statuses into the current flow vocabulary.
+     */
+    public function flowStatus(): string
     {
         return match ($this->status) {
-            self::STATUS_PENDING => 'Pending',
-            self::STATUS_INTERVIEWING => 'Interviewing',
-            self::STATUS_APPROVED => 'Approved',
-            self::STATUS_REJECTED => 'Rejected',
-            default => ucfirst((string) $this->status),
+            self::STATUS_PENDING => self::STATUS_REGISTERED,
+            self::STATUS_INTERVIEWING => self::STATUS_INTERVIEW_CONFIRMATION,
+            self::STATUS_APPROVED => self::STATUS_AGENT_CONFIRMED,
+            default => (string) $this->status,
         };
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->flowStatus()) {
+            self::STATUS_REGISTERED => 'Registered',
+            self::STATUS_CONFIRM_INFORMATION => 'Confirm information',
+            self::STATUS_INTERVIEW_CONFIRMATION => 'Interview confirmation',
+            self::STATUS_INTERVIEW_CONFIRMED => 'Interview confirmed',
+            self::STATUS_UNCONFIRMED => 'Unconfirmed',
+            self::STATUS_AGENT_CONFIRMED => 'Agent confirmed',
+            self::STATUS_REJECTED => 'Rejected',
+            default => ucfirst(str_replace('_', ' ', (string) $this->status)),
+        };
+    }
+
+    /**
+     * Steps for admin UI stepper (excludes rejected branch).
+     *
+     * @return list<array{key:string,label:string,state:string}>
+     */
+    public function flowSteps(): array
+    {
+        $current = $this->flowStatus();
+
+        if ($current === self::STATUS_REJECTED) {
+            return [
+                ['key' => 'registered', 'label' => 'Registered', 'state' => 'done'],
+                ['key' => 'rejected', 'label' => 'Rejected', 'state' => 'current'],
+            ];
+        }
+
+        $order = [
+            self::STATUS_REGISTERED,
+            self::STATUS_CONFIRM_INFORMATION,
+            self::STATUS_INTERVIEW_CONFIRMATION,
+            self::STATUS_INTERVIEW_CONFIRMED,
+            self::STATUS_AGENT_CONFIRMED,
+        ];
+
+        // Unconfirmed sits on step 3 visually, with a branch flag.
+        $effective = $current === self::STATUS_UNCONFIRMED
+            ? self::STATUS_INTERVIEW_CONFIRMATION
+            : $current;
+
+        $currentIndex = array_search($effective, $order, true);
+        if ($currentIndex === false) {
+            $currentIndex = 0;
+        }
+
+        $steps = [];
+        foreach ($order as $index => $key) {
+            $label = match ($key) {
+                self::STATUS_REGISTERED => 'Registered',
+                self::STATUS_CONFIRM_INFORMATION => 'Confirm information',
+                self::STATUS_INTERVIEW_CONFIRMATION => $current === self::STATUS_UNCONFIRMED
+                    ? 'Interview (Unconfirmed)'
+                    : 'Interview confirmation',
+                self::STATUS_INTERVIEW_CONFIRMED => 'Interview confirmed',
+                self::STATUS_AGENT_CONFIRMED => 'Agent confirmed',
+                default => $key,
+            };
+
+            if ($index < $currentIndex) {
+                $state = 'done';
+            } elseif ($index === $currentIndex) {
+                $state = 'current';
+            } else {
+                $state = $key === self::STATUS_AGENT_CONFIRMED ? 'later' : 'todo';
+            }
+
+            $steps[] = [
+                'key' => $key,
+                'label' => $label,
+                'state' => $state,
+            ];
+        }
+
+        return $steps;
+    }
+
+    public function canConfirmInformation(): bool
+    {
+        return in_array($this->flowStatus(), [self::STATUS_REGISTERED, self::STATUS_PENDING], true);
+    }
+
+    public function canScheduleInterview(): bool
+    {
+        return in_array($this->flowStatus(), [
+            self::STATUS_CONFIRM_INFORMATION,
+            self::STATUS_INTERVIEW_CONFIRMATION,
+            self::STATUS_UNCONFIRMED,
+            self::STATUS_INTERVIEWING,
+        ], true);
+    }
+
+    public function isTerminalApproved(): bool
+    {
+        return in_array($this->flowStatus(), [self::STATUS_AGENT_CONFIRMED, self::STATUS_APPROVED], true);
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->flowStatus() === self::STATUS_REJECTED;
     }
 }

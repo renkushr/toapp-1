@@ -141,7 +141,7 @@ class AuthController extends PortalController
             $request->session()->regenerate();
 
             return redirect()->route('checkinsure.verify')
-                ->withErrors(['code' => 'Could not send the verification email. Please ask an admin to check Email settings (SendGrid), then tap Resend.']);
+                ->withErrors(['code' => 'Could not send the verification email. Please ask an admin to check Email settings (AWS SES), then tap Resend.']);
         }
 
         Auth::login($user);
@@ -235,7 +235,7 @@ class AuthController extends PortalController
             ]);
 
             return back()->withErrors([
-                'code' => 'Could not send the verification email. Please ask an admin to check Email settings (SendGrid).',
+                'code' => 'Could not send the verification email. Please ask an admin to check Email settings (AWS SES).',
             ]);
         }
 

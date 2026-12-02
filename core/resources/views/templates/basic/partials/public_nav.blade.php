@@ -4,8 +4,6 @@
     $isGetStarted = request()->routeIs('get.started');
     $isAbout = request()->routeIs('about.us');
     $isContact = request()->routeIs('contact');
-    $isOpportunities = request()->routeIs('opportunities') || request()->routeIs('agent.apply*');
-
     $aboutHref = $isHome ? '#about' : $homeUrl . '#about';
     $servicesHref = $isHome ? '#services' : $homeUrl . '#services';
     $productsHref = $isHome ? '#products' : $homeUrl . '#products';
@@ -176,7 +174,6 @@
     <div class="lp-nav__cta">
         @include('partials.language_switcher', ['variant' => 'compact'])
         <a class="lp-btn lp-btn--ghost lp-btn--login" href="{{ route('user.login') }}">@lang('Log In')</a>
-        <a class="lp-btn lp-btn--ghost {{ $isOpportunities ? 'is-active' : '' }}" href="{{ route('opportunities') }}">@lang('Opportunities')</a>
         @if($isGetStarted)
             <a class="lp-btn lp-btn--primary" href="{{ route('user.register') }}">@lang('Create Account')</a>
         @else

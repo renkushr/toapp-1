@@ -29,9 +29,18 @@ Route::controller('TicketController')->prefix('ticket')->name('ticket.')->group(
 Route::controller(\App\Http\Controllers\AgentApplyController::class)->group(function () {
     Route::get('/opportunities', 'opportunities')->name('opportunities');
     Route::get('/agent/apply', 'create')->name('agent.apply');
-    Route::post('/agent/apply/step-1', 'storeStep1')->middleware('throttle:10,1')->name('agent.apply.step1');
-    Route::get('/agent/apply/account', 'createStep2')->name('agent.apply.step2');
     Route::post('/agent/apply', 'store')->middleware('throttle:5,1')->name('agent.apply.store');
+    Route::get('/agent/apply/success', 'success')->name('agent.apply.success');
+    // Legacy bookmarks from the old 2-step apply flow
+    Route::get('/agent/apply/account', 'createStep2')->name('agent.apply.step2');
+    Route::post('/agent/apply/step-1', function () {
+        return redirect()->away(agentSiteUrl('agent/apply'), 302);
+    })->name('agent.apply.step1');
+});
+
+Route::controller(\App\Http\Controllers\AgentApplicationPublicController::class)->group(function () {
+    Route::get('/application/view/{token}', 'view')->name('agent.application.view');
+    Route::get('/application/interview/{token}', 'confirmInterview')->name('agent.application.interview_confirm');
 });
 
 Route::controller('SiteController')->group(function () {

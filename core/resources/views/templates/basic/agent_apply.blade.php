@@ -2,53 +2,34 @@
 
 @section('content')
 @php
-    $rawLicenseNumbers = old('license_numbers', null);
-    $rawLicenseExpiries = old('license_expiries', null);
-    if ($rawLicenseNumbers === null) {
-        $stored = $step1['license_number'] ?? '';
-        $rawLicenseNumbers = is_array($stored)
-            ? $stored
-            : (strlen(trim((string) $stored)) ? preg_split('/\s*,\s*/', (string) $stored) : ['']);
-    }
-    if ($rawLicenseExpiries === null) {
-        $storedExpiry = $step1['license_expiries'] ?? null;
-        if (is_array($storedExpiry)) {
-            $rawLicenseExpiries = $storedExpiry;
-        } else {
-            $singleExpiry = $step1['license_expiry'] ?? '';
-            $rawLicenseExpiries = collect($rawLicenseNumbers)->map(fn () => $singleExpiry)->all();
-        }
-    }
-
-    $licensePairs = collect($rawLicenseNumbers)
+    $rawLicenseNumbers = old('license_numbers', ['']);
+    $rawLicenseExpiries = old('license_expiries', ['']);
+    $rawLicenseStates = old('license_states', [null]);
+    $licenseGroups = collect($rawLicenseNumbers)
         ->values()
-        ->map(function ($number, $index) use ($rawLicenseExpiries) {
+        ->map(function ($number, $index) use ($rawLicenseExpiries, $rawLicenseStates) {
             return [
                 'number' => is_string($number) ? trim($number) : $number,
                 'expiry' => $rawLicenseExpiries[$index] ?? '',
+                'state' => $rawLicenseStates[$index] ?? null,
             ];
         })
         ->values();
-    if ($licensePairs->isEmpty()) {
-        $licensePairs = collect([['number' => '', 'expiry' => '']]);
+    if ($licenseGroups->isEmpty()) {
+        $licenseGroups = collect([['number' => '', 'expiry' => '', 'state' => null]]);
     }
 
-    $selectedStates = collect(old('license_states', $step1['license_states'] ?? [null]))->filter(fn ($v) => $v !== null && $v !== '')->values();
-    if ($selectedStates->isEmpty()) {
-        $selectedStates = collect([null]);
-    }
-
-    $selectedLanguages = collect(old('languages', $step1['languages'] ?? [null]))->filter(fn ($v) => $v !== null && $v !== '')->values();
+    $selectedLanguages = collect(old('languages', [null]))->filter(fn ($v) => $v !== null && $v !== '')->values();
     if ($selectedLanguages->isEmpty()) {
         $selectedLanguages = collect([null]);
     }
 @endphp
 <div class="to-home">
-    @include($activeTemplate . 'partials.public_nav')
+    @include($activeTemplate . 'partials.agent_public_nav')
 
     <main class="container py-5" style="max-width: 820px;">
-        <div class="mb-3 text-secondary">@lang('Step 1 of 2') · @lang('Profile & license')</div>
-        <h1 class="mb-4" style="font-weight:800;letter-spacing:-.03em;">@lang('Agent application')</h1>
+        <h1 class="mb-2" style="font-weight:800;letter-spacing:-.03em;">@lang('Agent application')</h1>
+        <p class="text-secondary mb-4">@lang('Submit your profile and license details. No account password is required at this step.')</p>
 
         @if($errors->any())
             <div class="alert alert-danger">
@@ -60,80 +41,43 @@
             </div>
         @endif
 
-        <form method="post" action="{{ route('agent.apply.step1') }}" enctype="multipart/form-data" class="card border-0 shadow-sm" style="border-radius:18px;">
+        <form method="post" action="{{ route('agent.apply.store') }}" enctype="multipart/form-data" class="card border-0 shadow-sm" style="border-radius:18px;" id="agentApplyForm">
             @csrf
             <div class="card-body p-4">
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <label class="form-label">@lang('First name')</label>
-                        <input type="text" name="first_name" class="form-control" value="{{ old('first_name', $step1['first_name'] ?? '') }}" required>
+                        <label class="form-label">@lang('First name') <span class="text-danger">*</span></label>
+                        <input type="text" name="first_name" class="form-control" value="{{ old('first_name') }}" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">@lang('Middle name')</label>
-                        <input type="text" name="middle_name" class="form-control" value="{{ old('middle_name', $step1['middle_name'] ?? '') }}">
+                        <label class="form-label">@lang('Middle name') <span class="text-danger">*</span></label>
+                        <input type="text" name="middle_name" class="form-control" value="{{ old('middle_name') }}" required>
+                        <div class="form-hint text-secondary mt-1">@lang('If you do not have a middle name, enter N/A.')</div>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">@lang('Last name')</label>
-                        <input type="text" name="last_name" class="form-control" value="{{ old('last_name', $step1['last_name'] ?? '') }}" required>
+                        <label class="form-label">@lang('Last name') <span class="text-danger">*</span></label>
+                        <input type="text" name="last_name" class="form-control" value="{{ old('last_name') }}" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">@lang('Date of birth')</label>
-                        <input type="date" name="date_of_birth" class="form-control" value="{{ old('date_of_birth', $step1['date_of_birth'] ?? '') }}" required>
+                        <label class="form-label">@lang('Email') <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-control" value="{{ old('email') }}" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">@lang('Phone number')</label>
-                        <input type="text" name="phone" class="form-control" value="{{ old('phone', $step1['phone'] ?? '') }}" required>
+                        <label class="form-label">@lang('Phone number') <span class="text-danger">*</span></label>
+                        <input type="text" name="phone" class="form-control" value="{{ old('phone') }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">@lang('Date of birth') <span class="text-danger">*</span></label>
+                        <input type="text" name="date_of_birth" class="form-control ta-datepicker" value="{{ old('date_of_birth') }}" placeholder="@lang('Select date')" autocomplete="off" required data-max-date="today" data-year-from="1940">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">@lang('Address') <span class="text-danger">*</span></label>
+                        <textarea name="address" class="form-control" rows="3" required>{{ old('address') }}</textarea>
                     </div>
 
                     <div class="col-12">
                         <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                            <label class="form-label mb-0">@lang('License number & expiry')</label>
-                            <button type="button" class="ta-add-row" data-target="licensePairsList" aria-label="@lang('Add license')" title="@lang('Add')">+</button>
-                        </div>
-                        <div id="licensePairsList" class="ta-multi-list">
-                            @foreach($licensePairs as $pair)
-                                <div class="ta-multi-row ta-license-pair mb-2">
-                                    <div class="row g-2 align-items-stretch">
-                                        <div class="col-md-6">
-                                            <input type="text" name="license_numbers[]" class="form-control" value="{{ $pair['number'] }}" placeholder="@lang('License number')" required>
-                                        </div>
-                                        <div class="col-md-5">
-                                            <input type="date" name="license_expiries[]" class="form-control" value="{{ $pair['expiry'] }}" required>
-                                        </div>
-                                        <div class="col-md-1 d-flex">
-                                            <button type="button" class="ta-remove-row ta-remove-row--block" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                            <label class="form-label mb-0">@lang('License state')</label>
-                            <button type="button" class="ta-add-row" data-target="licenseStatesList" aria-label="@lang('Add license state')" title="@lang('Add')">+</button>
-                        </div>
-                        <div id="licenseStatesList" class="ta-multi-list">
-                            @foreach($selectedStates as $stateId)
-                                <div class="ta-multi-row input-group mb-2">
-                                    <select name="license_states[]" class="form-select" required>
-                                        <option value="">@lang('Select state')</option>
-                                        @foreach($states as $state)
-                                            <option value="{{ $state->id }}" @selected((string) $stateId === (string) $state->id)>
-                                                {{ $state->code }} — {{ $state->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <button type="button" class="ta-remove-row" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                            <label class="form-label mb-0">@lang('Available languages')</label>
+                            <label class="form-label mb-0">@lang('Available languages') <span class="text-danger">*</span></label>
                             <button type="button" class="ta-add-row" data-target="languagesList" aria-label="@lang('Add language')" title="@lang('Add')">+</button>
                         </div>
                         <div id="languagesList" class="ta-multi-list">
@@ -154,57 +98,106 @@
                     </div>
 
                     <div class="col-12">
-                        <label class="form-label">@lang('Address')</label>
-                        <textarea name="address" class="form-control" rows="3" required>{{ old('address', $step1['address'] ?? '') }}</textarea>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">@lang('Attach licenses')</label>
-                        <div class="ta-file">
-                            <input id="licenseFiles" type="file" name="licenses[]" class="ta-file__input" accept=".jpg,.jpeg,.png,.pdf,.webp" multiple required>
-                            <label for="licenseFiles" class="ta-file__btn">
-                                <span class="ta-file__icon" aria-hidden="true">↑</span>
-                                <span>@lang('Choose files')</span>
-                            </label>
-                            <div id="licenseFilesMeta" class="ta-file__meta">@lang('No file chosen')</div>
+                        <div class="ta-license-group">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                <div class="ta-license-group__title mb-0">@lang('License details')</div>
+                                <button type="button" class="ta-add-row" data-target="licenseGroupsList" aria-label="@lang('Add license')" title="@lang('Add')">+</button>
+                            </div>
+                            <div id="licenseGroupsList" class="ta-multi-list" data-max-groups="5">
+                                @foreach($licenseGroups as $index => $group)
+                                    <div class="ta-multi-row ta-license-card mb-3" data-license-group>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <strong class="ta-license-card__label">@lang('License') <span class="ta-license-card__num">{{ $index + 1 }}</span></strong>
+                                            <button type="button" class="ta-remove-row ta-remove-row--chip" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-md-6">
+                                                <label class="form-label">@lang('License number') <span class="text-danger">*</span></label>
+                                                <input type="text" name="license_numbers[]" class="form-control" value="{{ $group['number'] }}" required>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">@lang('Expiry date') <span class="text-danger">*</span></label>
+                                                <input type="text" name="license_expiries[]" class="form-control ta-datepicker" value="{{ $group['expiry'] }}" placeholder="@lang('Select date')" autocomplete="off" required data-min-date="tomorrow" data-year-to="2045">
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label">@lang('License state') <span class="text-danger">*</span></label>
+                                                <select name="license_states[]" class="form-select" required>
+                                                    <option value="">@lang('Select state')</option>
+                                                    @foreach($states as $state)
+                                                        <option value="{{ $state->id }}" @selected((string) ($group['state'] ?? '') === (string) $state->id)>
+                                                            {{ $state->code }} — {{ $state->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label">@lang('Attach license') <span class="text-danger">*</span></label>
+                                                <div class="ta-file">
+                                                    <input type="file" name="licenses[{{ $index }}]" class="ta-file__input ta-license-file" accept=".jpg,.jpeg,.png,.pdf,.webp" required data-max-mb="10" id="licenseFile{{ $index }}">
+                                                    <label for="licenseFile{{ $index }}" class="ta-file__btn">
+                                                        <span class="ta-file__icon" aria-hidden="true">↑</span>
+                                                        <span>@lang('Choose file')</span>
+                                                    </label>
+                                                    <div class="ta-file__meta">@lang('No file chosen')</div>
+                                                </div>
+                                                <div class="ta-file-warn" hidden role="alert"></div>
+                                                <div class="form-hint text-secondary mt-2">@lang('PDF or image, 10MB max.')</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
-                        <div class="form-hint text-secondary mt-2">@lang('PDF or image, up to 5 files, 10MB each.')</div>
                     </div>
                 </div>
 
                 <div class="d-flex flex-wrap gap-2 mt-4">
                     <a href="{{ route('opportunities') }}" class="ta-form-btn ta-form-btn--ghost">@lang('Back')</a>
-                    <button type="submit" class="ta-form-btn ta-form-btn--primary">@lang('Continue')</button>
+                    <button type="submit" class="ta-form-btn ta-form-btn--primary">@lang('Submit application')</button>
                 </div>
             </div>
         </form>
     </main>
 </div>
 
-<template id="licensePairRowTpl">
-    <div class="ta-multi-row ta-license-pair mb-2">
-        <div class="row g-2 align-items-stretch">
+<template id="licenseGroupRowTpl">
+    <div class="ta-multi-row ta-license-card mb-3" data-license-group>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="ta-license-card__label">@lang('License') <span class="ta-license-card__num">1</span></strong>
+            <button type="button" class="ta-remove-row ta-remove-row--chip" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
+        </div>
+        <div class="row g-2">
             <div class="col-md-6">
-                <input type="text" name="license_numbers[]" class="form-control" placeholder="@lang('License number')" required>
+                <label class="form-label">@lang('License number') <span class="text-danger">*</span></label>
+                <input type="text" name="license_numbers[]" class="form-control" required>
             </div>
-            <div class="col-md-5">
-                <input type="date" name="license_expiries[]" class="form-control" required>
+            <div class="col-md-6">
+                <label class="form-label">@lang('Expiry date') <span class="text-danger">*</span></label>
+                <input type="text" name="license_expiries[]" class="form-control ta-datepicker" placeholder="@lang('Select date')" autocomplete="off" required data-min-date="tomorrow" data-year-to="2045">
             </div>
-            <div class="col-md-1 d-flex">
-                <button type="button" class="ta-remove-row ta-remove-row--block" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
+            <div class="col-12">
+                <label class="form-label">@lang('License state') <span class="text-danger">*</span></label>
+                <select name="license_states[]" class="form-select" required>
+                    <option value="">@lang('Select state')</option>
+                    @foreach($states as $state)
+                        <option value="{{ $state->id }}">{{ $state->code }} — {{ $state->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label">@lang('Attach license') <span class="text-danger">*</span></label>
+                <div class="ta-file">
+                    <input type="file" name="licenses[]" class="ta-file__input ta-license-file" accept=".jpg,.jpeg,.png,.pdf,.webp" required data-max-mb="10">
+                    <label class="ta-file__btn">
+                        <span class="ta-file__icon" aria-hidden="true">↑</span>
+                        <span>@lang('Choose file')</span>
+                    </label>
+                    <div class="ta-file__meta">@lang('No file chosen')</div>
+                </div>
+                <div class="ta-file-warn" hidden role="alert"></div>
+                <div class="form-hint text-secondary mt-2">@lang('PDF or image, 10MB max.')</div>
             </div>
         </div>
-    </div>
-</template>
-
-<template id="licenseStateRowTpl">
-    <div class="ta-multi-row input-group mb-2">
-        <select name="license_states[]" class="form-select" required>
-            <option value="">@lang('Select state')</option>
-            @foreach($states as $state)
-                <option value="{{ $state->id }}">{{ $state->code }} — {{ $state->name }}</option>
-            @endforeach
-        </select>
-        <button type="button" class="ta-remove-row" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
     </div>
 </template>
 
@@ -221,8 +214,113 @@
 </template>
 @endsection
 
+@push('style-lib')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+@endpush
+
 @push('style')
 <style>
+    .ta-datepicker {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%231268f3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        background-size: 18px;
+        padding-right: 42px !important;
+        cursor: pointer;
+        border-radius: 12px !important;
+        border: 1.5px solid rgba(30, 132, 244, .22) !important;
+        min-height: 46px;
+        box-shadow: 0 8px 18px rgba(15, 58, 95, .04);
+    }
+
+    .ta-datepicker:focus {
+        border-color: #1e84f4 !important;
+        box-shadow: 0 0 0 4px rgba(30, 132, 244, .12);
+    }
+
+    .flatpickr-calendar {
+        border: 0 !important;
+        border-radius: 18px !important;
+        box-shadow: 0 22px 48px rgba(15, 23, 42, .18) !important;
+        padding: 10px 10px 12px;
+        font-family: inherit;
+        width: 330px !important;
+    }
+
+    .flatpickr-months { padding: 4px 2px 8px; align-items: center; }
+
+    .flatpickr-current-month {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: auto !important;
+        left: 10% !important;
+        right: 10% !important;
+        padding-top: 0 !important;
+        font-weight: 700;
+        font-size: 100% !important;
+        height: auto !important;
+    }
+
+    .flatpickr-monthDropdown-months,
+    .flatpickr-year-select {
+        appearance: none;
+        -webkit-appearance: none;
+        border: 1.5px solid rgba(30, 132, 244, .28);
+        border-radius: 10px;
+        background: #f5faff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231268f3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 8px center;
+        color: #0b2033;
+        font-weight: 700;
+        font-size: 14px;
+        padding: 6px 28px 6px 10px;
+        min-height: 36px;
+        cursor: pointer;
+        max-width: 120px;
+    }
+
+    .flatpickr-monthDropdown-months:focus,
+    .flatpickr-year-select:focus {
+        outline: 0;
+        border-color: #1e84f4;
+        box-shadow: 0 0 0 3px rgba(30, 132, 244, .14);
+    }
+
+    .flatpickr-current-month .numInputWrapper { display: none !important; }
+
+    .flatpickr-day { border-radius: 12px !important; font-weight: 600; }
+    .flatpickr-day.selected,
+    .flatpickr-day.startRange,
+    .flatpickr-day.endRange {
+        background: linear-gradient(135deg, #18abcf, #1e84f4) !important;
+        border-color: transparent !important;
+    }
+    .flatpickr-day.today { border-color: rgba(30, 132, 244, .45) !important; }
+    .flatpickr-day:hover { background: rgba(30, 132, 244, .12) !important; }
+
+    .ta-license-group {
+        padding: 16px;
+        border: 1px solid rgba(30, 132, 244, .14);
+        border-radius: 16px;
+        background: linear-gradient(180deg, #fbfdff, #f3f8ff);
+    }
+
+    .ta-license-group__title {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: -.02em;
+        color: #0b2033;
+    }
+
+    .ta-license-card {
+        padding: 14px;
+        border: 1px solid rgba(30, 132, 244, .14);
+        border-radius: 14px;
+        background: #fff;
+    }
+
+    .ta-license-card__label { font-size: 14px; color: #0b2033; }
+
     .ta-add-row,
     .ta-remove-row {
         appearance: none;
@@ -239,8 +337,6 @@
         font-weight: 700;
         line-height: 1;
         text-decoration: none;
-        max-width: none;
-        overflow: visible;
         background-image: none;
     }
 
@@ -255,7 +351,6 @@
         background: rgba(30, 132, 244, .12) !important;
         color: #1e84f4 !important;
         font-size: .95rem !important;
-        box-shadow: none;
     }
 
     .ta-add-row:hover {
@@ -274,13 +369,15 @@
         background: #f8fafc !important;
         color: #475569 !important;
         font-size: 1.25rem !important;
-        box-shadow: none;
     }
 
-    .ta-multi-row .ta-remove-row--block {
-        width: 100% !important;
-        min-width: 0 !important;
-        border-radius: 10px !important;
+    .ta-multi-row .ta-remove-row--chip {
+        width: 28px !important;
+        min-width: 28px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        border-radius: 999px !important;
+        font-size: 1rem !important;
     }
 
     .ta-multi-row .ta-remove-row:hover {
@@ -292,13 +389,6 @@
         display: none !important;
     }
 
-    .ta-license-pair {
-        padding: 12px;
-        border: 1px solid rgba(30, 132, 244, .12);
-        border-radius: 14px;
-        background: #f8fbff;
-    }
-
     .ta-file {
         display: flex;
         flex-wrap: wrap;
@@ -307,7 +397,7 @@
         padding: 14px;
         border: 1.5px dashed rgba(30, 132, 244, .35);
         border-radius: 16px;
-        background: linear-gradient(180deg, #f7fbff, #eef6ff);
+        background: #f8fbff;
     }
 
     .ta-file__input {
@@ -332,15 +422,9 @@
         font-weight: 600;
         cursor: pointer;
         box-shadow: 0 12px 28px rgba(30, 132, 244, .22);
-        transition: transform .15s ease, box-shadow .15s ease;
     }
 
-    .ta-file__btn:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 16px 32px rgba(30, 132, 244, .28);
-        color: #fff;
-    }
-
+    .ta-file__btn:hover { color: #fff; }
     .ta-file__icon {
         display: inline-grid;
         place-items: center;
@@ -349,13 +433,21 @@
         border-radius: 999px;
         background: rgba(255, 255, 255, .22);
         font-size: .85rem;
-        line-height: 1;
     }
-
-    .ta-file__meta {
-        color: #587089;
+    .ta-file__meta { color: #587089; font-size: .92rem; font-weight: 500; }
+    .ta-file.is-invalid {
+        border-color: rgba(220, 53, 69, .55);
+        background: #fff5f5;
+    }
+    .ta-file-warn {
+        margin-top: 10px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(220, 53, 69, .28);
+        background: #fff5f5;
+        color: #b42318;
         font-size: .92rem;
-        font-weight: 500;
+        font-weight: 600;
     }
 
     .ta-form-btn {
@@ -370,90 +462,130 @@
         text-decoration: none;
         border: 0;
         cursor: pointer;
-        transition: transform .15s ease, box-shadow .15s ease;
     }
-
-    .ta-form-btn:hover {
-        transform: translateY(-1px);
-        text-decoration: none;
-    }
-
     .ta-form-btn--primary {
         background: linear-gradient(135deg, #18abcf, #1e84f4);
         color: #fff;
         box-shadow: 0 14px 30px rgba(30, 132, 244, .24);
     }
-
     .ta-form-btn--ghost {
         border: 1.5px solid rgba(30, 132, 244, .35);
         background: #fff;
         color: #07568f;
-        box-shadow: 0 8px 20px rgba(15, 58, 95, .06);
     }
-
-    .ta-form-btn--ghost:hover {
-        color: #07568f;
-        background: #f5faff;
-    }
-
-    .to-home {
-        overflow-x: clip;
-    }
+    .ta-form-btn--ghost:hover { color: #07568f; background: #f5faff; text-decoration: none; }
+    .to-home { overflow-x: clip; }
 
     @media (max-width: 768px) {
         .to-home main.container {
             padding-left: 12px !important;
             padding-right: 12px !important;
-            padding-top: 1.5rem !important;
-            padding-bottom: 2rem !important;
         }
-
-        .to-home h1 {
-            font-size: clamp(1.55rem, 7vw, 2rem) !important;
-            margin-bottom: 1rem !important;
-        }
-
-        .to-home .card-body {
-            padding: 1rem !important;
-        }
-
-        .ta-file {
-            flex-direction: column;
-            align-items: stretch;
-        }
-
-        .ta-file__btn {
-            width: 100%;
-            justify-content: center;
-        }
-
-        .ta-form-btn {
-            width: 100%;
-        }
-
-        .to-home .d-flex.flex-wrap.gap-2.mt-4,
-        .to-home .d-flex.flex-wrap.gap-2.mt-3 {
-            flex-direction: column;
-        }
-    }
-
-    @media (max-width: 575px) {
-        .to-home .row.g-3 > [class*="col-"] {
-            flex: 0 0 100%;
-            max-width: 100%;
-        }
+        .ta-file { flex-direction: column; align-items: stretch; }
+        .ta-file__btn { width: 100%; justify-content: center; }
+        .ta-form-btn { width: 100%; }
+        .to-home .d-flex.flex-wrap.gap-2.mt-4 { flex-direction: column; }
+        .flatpickr-calendar { width: min(330px, calc(100vw - 24px)) !important; }
     }
 </style>
+@endpush
+
+@push('script-lib')
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
 @endpush
 
 @push('script')
 <script>
 (function () {
     const templates = {
-        licensePairsList: document.getElementById('licensePairRowTpl'),
-        licenseStatesList: document.getElementById('licenseStateRowTpl'),
+        licenseGroupsList: document.getElementById('licenseGroupRowTpl'),
         languagesList: document.getElementById('languageRowTpl'),
     };
+
+    function yearBounds(el) {
+        const now = new Date().getFullYear();
+        const from = Number(el.dataset.yearFrom || 1940);
+        const to = Number(el.dataset.yearTo || (now + 20));
+        return { from: Math.min(from, to), to: Math.max(from, to) };
+    }
+
+    function attachYearDropdown(instance, fromYear, toYear) {
+        const monthBox = instance.calendarContainer.querySelector('.flatpickr-current-month');
+        if (!monthBox) return;
+
+        let select = monthBox.querySelector('.flatpickr-year-select');
+        if (!select) {
+            select = document.createElement('select');
+            select.className = 'flatpickr-year-select';
+            select.setAttribute('aria-label', 'Year');
+            for (let y = toYear; y >= fromYear; y -= 1) {
+                const opt = document.createElement('option');
+                opt.value = String(y);
+                opt.textContent = String(y);
+                select.appendChild(opt);
+            }
+            select.addEventListener('change', function () {
+                instance.changeYear(Number(select.value));
+            });
+            monthBox.appendChild(select);
+        }
+
+        select.value = String(instance.currentYear);
+        const wrap = monthBox.querySelector('.numInputWrapper');
+        if (wrap) wrap.style.display = 'none';
+        instance._taYearSelect = select;
+    }
+
+    function initDatepickers(scope) {
+        if (typeof flatpickr !== 'function') return;
+        (scope || document).querySelectorAll('.ta-datepicker').forEach((el) => {
+            if (el._flatpickr) return;
+            const bounds = yearBounds(el);
+            const opts = {
+                dateFormat: 'Y-m-d',
+                altInput: true,
+                altFormat: 'M j, Y',
+                allowInput: false,
+                disableMobile: true,
+                monthSelectorType: 'dropdown',
+                onReady: function (_d, _s, instance) {
+                    attachYearDropdown(instance, bounds.from, bounds.to);
+                },
+                onOpen: function (_d, _s, instance) {
+                    attachYearDropdown(instance, bounds.from, bounds.to);
+                },
+                onYearChange: function (_d, _s, instance) {
+                    if (instance._taYearSelect) instance._taYearSelect.value = String(instance.currentYear);
+                },
+                onMonthChange: function (_d, _s, instance) {
+                    if (instance._taYearSelect) instance._taYearSelect.value = String(instance.currentYear);
+                },
+            };
+            if (el.dataset.maxDate === 'today') {
+                opts.maxDate = 'today';
+                opts.to = new Date().getFullYear();
+            }
+            if (el.dataset.minDate === 'tomorrow') opts.minDate = new Date().fp_incr(1);
+            flatpickr(el, opts);
+        });
+    }
+
+    function reindexLicenseGroups() {
+        const list = document.getElementById('licenseGroupsList');
+        if (!list) return;
+        list.querySelectorAll('[data-license-group]').forEach((card, index) => {
+            const num = card.querySelector('.ta-license-card__num');
+            if (num) num.textContent = String(index + 1);
+            const file = card.querySelector('.ta-license-file');
+            const label = card.querySelector('.ta-file__btn');
+            if (file) {
+                const id = 'licenseFile' + index;
+                file.name = 'licenses[' + index + ']';
+                file.id = id;
+                if (label) label.setAttribute('for', id);
+            }
+        });
+    }
 
     function refreshRemoveButtons(list) {
         const rows = list.querySelectorAll('.ta-multi-row');
@@ -464,13 +596,60 @@
         });
     }
 
+    function bindLicenseFile(input) {
+        const box = input.closest('.ta-file');
+        const meta = box?.querySelector('.ta-file__meta');
+        const warn = box?.parentElement?.querySelector('.ta-file-warn');
+        const maxMb = Number(input.dataset.maxMb || 10);
+        const maxBytes = maxMb * 1024 * 1024;
+
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            if (!file) {
+                if (meta) meta.textContent = @json(__('No file chosen'));
+                box?.classList.remove('is-invalid');
+                if (warn) { warn.hidden = true; warn.textContent = ''; }
+                return;
+            }
+            if (file.size > maxBytes) {
+                if (warn) {
+                    warn.hidden = false;
+                    warn.textContent = @json(__('Each file must be :maxMB or smaller.', ['maxMB' => '10MB']));
+                }
+                box?.classList.add('is-invalid');
+                input.value = '';
+                if (meta) meta.textContent = @json(__('No file chosen'));
+                return;
+            }
+            box?.classList.remove('is-invalid');
+            if (warn) { warn.hidden = true; warn.textContent = ''; }
+            if (meta) meta.textContent = file.name;
+        });
+    }
+
     document.querySelectorAll('.ta-add-row').forEach((btn) => {
         btn.addEventListener('click', () => {
             const listId = btn.getAttribute('data-target');
             const list = document.getElementById(listId);
             const tpl = templates[listId];
             if (!list || !tpl) return;
-            list.appendChild(tpl.content.cloneNode(true));
+
+            if (listId === 'licenseGroupsList') {
+                const max = Number(list.dataset.maxGroups || 5);
+                if (list.querySelectorAll('[data-license-group]').length >= max) {
+                    alert(@json(__('You can add up to :max licenses.', ['max' => 5])));
+                    return;
+                }
+            }
+
+            const node = tpl.content.cloneNode(true);
+            list.appendChild(node);
+            if (listId === 'licenseGroupsList') {
+                reindexLicenseGroups();
+                const last = list.querySelector('[data-license-group]:last-child .ta-license-file');
+                if (last) bindLicenseFile(last);
+            }
+            initDatepickers(list);
             refreshRemoveButtons(list);
         });
     });
@@ -481,28 +660,47 @@
             if (!btn || !list.contains(btn)) return;
             const rows = list.querySelectorAll('.ta-multi-row');
             if (rows.length <= 1) return;
-            btn.closest('.ta-multi-row')?.remove();
+            const row = btn.closest('.ta-multi-row');
+            row?.querySelectorAll('.ta-datepicker').forEach((el) => el._flatpickr?.destroy());
+            row?.remove();
+            if (list.id === 'licenseGroupsList') reindexLicenseGroups();
             refreshRemoveButtons(list);
         });
         refreshRemoveButtons(list);
     });
 
-    const fileInput = document.getElementById('licenseFiles');
-    const fileMeta = document.getElementById('licenseFilesMeta');
-    if (fileInput && fileMeta) {
-        fileInput.addEventListener('change', () => {
-            const files = Array.from(fileInput.files || []);
-            if (!files.length) {
-                fileMeta.textContent = @json(__('No file chosen'));
-                return;
+    document.querySelectorAll('.ta-license-file').forEach(bindLicenseFile);
+
+    const applyForm = document.getElementById('agentApplyForm');
+    if (applyForm) {
+        applyForm.addEventListener('submit', (event) => {
+            const middle = applyForm.querySelector('[name="middle_name"]');
+            if (middle && !String(middle.value || '').trim()) {
+                middle.value = 'N/A';
             }
-            if (files.length === 1) {
-                fileMeta.textContent = files[0].name;
-                return;
+
+            let ok = true;
+            applyForm.querySelectorAll('.ta-license-file').forEach((input) => {
+                if (!input.files || !input.files.length) {
+                    ok = false;
+                    const box = input.closest('.ta-file');
+                    const warn = box?.parentElement?.querySelector('.ta-file-warn');
+                    box?.classList.add('is-invalid');
+                    if (warn) {
+                        warn.hidden = false;
+                        warn.textContent = @json(__('Please attach a license file for each license group.'));
+                    }
+                }
+            });
+            if (!ok) {
+                event.preventDefault();
+                applyForm.querySelector('.ta-file.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-            fileMeta.textContent = files.length + ' ' + @json(__('files selected'));
         });
     }
+
+    reindexLicenseGroups();
+    initDatepickers(document);
 })();
 </script>
 @endpush

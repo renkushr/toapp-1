@@ -244,6 +244,51 @@ function notify($user, $templateName, $shortCodes = null, $sendVia = null, $crea
     $notify->send();
 }
 
+/**
+ * From address for all Agent-flow emails (never info@ / global email_from).
+ * Prefer Admin → Email settings (DB), then env/config defaults.
+ *
+ * @return array{email:string,name:string}
+ */
+function agentMailFrom(): array
+{
+    $email = trim((string) (gs('agent_email_from') ?: config('toapp.agent_email_from', 'agents@to-app.com')));
+    $name = trim((string) (gs('agent_email_from_name') ?: config('toapp.agent_email_from_name', 'To-App Agent')));
+
+    return [
+        'email' => $email !== '' ? $email : 'agents@to-app.com',
+        'name' => $name !== '' ? $name : 'To-App Agent',
+    ];
+}
+
+/**
+ * Same as notify(), but From is always agents@to-app.com.
+ */
+function notifyAgent($user, $templateName, $shortCodes = null, $sendVia = null, $createLog = true, $pushImage = null)
+{
+    $globalShortCodes = [
+        'site_name' => gs('site_name'),
+        'site_currency' => gs('cur_text'),
+        'currency_symbol' => gs('cur_sym'),
+    ];
+
+    if (gettype($user) == 'array') {
+        $user = (object) $user;
+    }
+
+    $shortCodes = array_merge($shortCodes ?? [], $globalShortCodes);
+
+    $notify = new Notify($sendVia ?: ['email']);
+    $notify->templateName = $templateName;
+    $notify->shortCodes = $shortCodes;
+    $notify->user = $user;
+    $notify->createLog = $createLog;
+    $notify->pushImage = $pushImage;
+    $notify->userColumn = isset($user->id) ? $user->getForeignKey() : 'user_id';
+    $notify->fromOverride = agentMailFrom();
+    $notify->send();
+}
+
 function getPaginate($paginate = null)
 {
     if (!$paginate) {
@@ -299,6 +344,17 @@ function fileManager()
 function getFilePath($key)
 {
     return fileManager()->$key()->path;
+}
+
+/**
+ * Absolute path under the site root (sibling of /core), where public assets live.
+ */
+function toapp_public_path(string $relative = ''): string
+{
+    $root = rtrim(dirname(base_path()), DIRECTORY_SEPARATOR);
+    $relative = ltrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relative), DIRECTORY_SEPARATOR);
+
+    return $relative === '' ? $root : $root . DIRECTORY_SEPARATOR . $relative;
 }
 
 function getFileSize($key)
@@ -511,6 +567,17 @@ function adminPortalUrl(string $path = ''): string
 }
 
 /**
+ * Absolute URL on the agent site root (agto-app.com/...), e.g. opportunities.
+ */
+function agentSiteUrl(string $path = ''): string
+{
+    $base = rtrim((string) config('toapp.agent_url', 'https://agto-app.com'), '/');
+    $path = ltrim($path, '/');
+
+    return $path === '' ? $base : $base . '/' . $path;
+}
+
+/**
  * Absolute URL into the agent portal (agto-app.com/agent/...).
  */
 function agentPortalUrl(string $path = ''): string
@@ -519,6 +586,26 @@ function agentPortalUrl(string $path = ''): string
     $path = ltrim($path, '/');
 
     return $base . '/agent' . ($path !== '' ? '/' . $path : '');
+}
+
+/**
+ * True when the current request is served on the agent portal host (or local/IP smoke test).
+ */
+function isAgentPortalHost(?\Illuminate\Http\Request $request = null): bool
+{
+    $request = $request ?: request();
+    $host = strtolower((string) $request->getHost());
+    $agentHost = strtolower((string) (parse_url((string) config('toapp.agent_url', 'https://agto-app.com'), PHP_URL_HOST) ?: 'agto-app.com'));
+
+    if ($host === $agentHost || $host === 'www.' . $agentHost) {
+        return true;
+    }
+
+    if (filter_var($host, FILTER_VALIDATE_IP) || in_array($host, ['localhost', '127.0.0.1'], true)) {
+        return true;
+    }
+
+    return false;
 }
 
 /**

@@ -99,26 +99,33 @@
     background: rgba(255, 255, 255, .92);
 }
 .toapp-lang-switcher--compact .toapp-lang-switcher__btn {
-    width: 46px;
-    height: 46px;
+    width: auto;
     min-width: 46px;
-    min-height: 46px;
-    padding: 0;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
     justify-content: center;
-    border: 0;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, .78);
-    box-shadow: 0 14px 32px rgba(15, 23, 42, .12);
-    font-size: 18px;
+    border: 1px solid rgba(18, 104, 243, .18);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .92);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .08);
+    font-size: 13px;
+    letter-spacing: .04em;
 }
 .toapp-lang-switcher--compact .toapp-lang-switcher__btn:hover,
 .toapp-lang-switcher--compact.is-open .toapp-lang-switcher__btn {
-    border: 0;
+    border-color: #1268f3;
     color: #1268f3;
+    background: #fff;
 }
-.toapp-lang-switcher--compact .toapp-lang-switcher__label {
-    display: none;
+.toapp-lang-switcher__code {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: inherit;
 }
+.toapp-lang-switcher--compact .toapp-lang-switcher__label,
 .toapp-lang-switcher--compact .toapp-lang-switcher__caret {
     display: none;
 }
@@ -131,7 +138,13 @@
     .toapp-lang-switcher__menu {
         min-width: min(240px, 80vw);
     }
-    .toapp-lang-switcher--compact .toapp-lang-switcher__btn,
+    .toapp-lang-switcher--compact .toapp-lang-switcher__btn {
+        height: 36px;
+        min-height: 36px;
+        min-width: 42px;
+        padding: 0 10px;
+        font-size: 12px;
+    }
     .app-topbar .toapp-lang-switcher--user .toapp-lang-switcher__btn {
         width: 42px;
         height: 42px;

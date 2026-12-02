@@ -304,7 +304,7 @@
 
 @section('content')
 <div class="to-opp-page">
-    @include($activeTemplate . 'partials.public_nav')
+    @include($activeTemplate . 'partials.agent_public_nav')
 
     <header class="to-opp-hero">
         <div class="to-opp-shell">
@@ -315,10 +315,10 @@
             <div class="to-opp-hero__copy">
                 <div class="to-opp-hero__eyebrow">To-App <strong>@lang('Opportunities')</strong></div>
                 <h1>@lang('Become a To-App Agent')</h1>
-                <p>@lang('Join our network of licensed insurance agents and take the next step in your career. Apply online, chat with our team, and get started once approved.')</p>
+                <p>@lang('Join our network of licensed insurance agents and take the next step in your career. Apply online, complete your interview, and get started once approved.')</p>
                 <div class="to-opp-hero__actions">
                     <a href="{{ route('agent.apply') }}" class="to-btn to-btn--primary">@lang('Start Your Journey')</a>
-                    <a href="{{ route('agent.applicant.login') }}" class="to-btn to-btn--ghost">@lang('Applicant login')</a>
+                    <a href="{{ route('toapp.agent.login') }}" class="to-btn to-btn--ghost">@lang('Agent login')</a>
                 </div>
             </div>
         </div>
@@ -326,23 +326,23 @@
 
     <section class="to-opp-section">
         <div class="to-opp-shell">
-            <h2 class="to-opp-section__title">@lang('How it works in 4 simple steps')</h2>
+            <h2 class="to-opp-section__title">@lang('How it works')</h2>
             <div class="to-opp-steps">
                 <article class="to-opp-step">
                     <p class="to-opp-step__label">@lang('Step 1')</p>
-                    <p class="to-opp-step__text">@lang('Submit license details and documents')</p>
+                    <p class="to-opp-step__text">@lang('Submit your profile, license details, and documents')</p>
                 </article>
                 <article class="to-opp-step">
                     <p class="to-opp-step__label">@lang('Step 2')</p>
-                    <p class="to-opp-step__text">@lang('Create your login email and password')</p>
+                    <p class="to-opp-step__text">@lang('Our team confirms your information')</p>
                 </article>
                 <article class="to-opp-step">
                     <p class="to-opp-step__label">@lang('Step 3')</p>
-                    <p class="to-opp-step__text">@lang('Interview with admin via chat')</p>
+                    <p class="to-opp-step__text">@lang('Schedule and confirm your interview')</p>
                 </article>
                 <article class="to-opp-step">
                     <p class="to-opp-step__label">@lang('Step 4')</p>
-                    <p class="to-opp-step__text">@lang('Get approved into the Agent portal')</p>
+                    <p class="to-opp-step__text">@lang('Join the Agent portal after approval')</p>
                 </article>
             </div>
         </div>

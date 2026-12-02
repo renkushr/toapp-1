@@ -74,6 +74,13 @@ class Notify
 	public $pushImage;
 
     /**
+     * Optional From override for email (e.g. agents@to-app.com).
+     *
+     * @var array{email?:string,name?:string}|null
+     */
+    public $fromOverride = null;
+
+    /**
     * Assign value to sendVia and setting property
     *
     * @param null $sendVia
@@ -112,6 +119,7 @@ class Notify
 			$notify->createLog = $this->createLog;
 			$notify->userColumn = $this->userColumn;
 			$notify->pushImage = $this->pushImage;
+			$notify->fromOverride = $this->fromOverride;
 			$notify->send();
 		}
 	}

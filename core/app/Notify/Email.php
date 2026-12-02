@@ -3,6 +3,7 @@
 namespace App\Notify;
 use App\Notify\NotifyProcess;
 use App\Notify\Notifiable;
+use App\Services\Mail\AmazonSesAccount;
 use App\Services\Mail\AmazonSesApiClient;
 use Mailjet\Client;
 use Mailjet\Resources;
@@ -49,8 +50,12 @@ class Email extends NotifyProcess implements Notifiable{
 				$this->$method();
 				$this->createLog('email');
 			}catch(\Exception $e){
-				$this->createErrorLog($e->getMessage());
-				session()->flash('mail_error',$e->getMessage());
+				$message = $e->getMessage();
+				if (($methodName ?? '') === 'ses') {
+					$message = (new AmazonSesAccount())->humanizeSendError($message, gs('mail_config'));
+				}
+				$this->createErrorLog($message);
+				session()->flash('mail_error', $message);
 			}
 		}
 
@@ -191,6 +196,17 @@ class Email extends NotifyProcess implements Notifiable{
 	}
 
     private function getEmailFrom(){
+        // Agent pipeline always sends as agents@… — never reuse info@ / global From.
+        if (is_array($this->fromOverride) && !empty($this->fromOverride['email'])) {
+            $this->sentFrom = trim((string) $this->fromOverride['email']);
+            $fromName = trim((string) ($this->fromOverride['name'] ?? '')) ?: 'To-App Agent';
+
+            return [
+                'email' => $this->sentFrom,
+                'name' => $this->replaceTemplateShortCode($fromName),
+            ];
+        }
+
         // Prefer global Email settings — SendGrid/Mailjet reject unverified template From addresses.
         $globalFrom = gs('email_from');
         $method = gs('mail_config')->name ?? '';

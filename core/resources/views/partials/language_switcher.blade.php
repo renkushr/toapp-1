@@ -39,9 +39,13 @@
 @if($languages->isNotEmpty())
 <div class="toapp-lang-switcher toapp-lang-switcher--{{ $variant }}" data-lang-switcher>
     <button type="button" class="toapp-lang-switcher__btn" aria-haspopup="listbox" aria-expanded="false" title="@lang('Language')">
-        <i class="{{ $iconClass }}" aria-hidden="true"></i>
-        <span class="toapp-lang-switcher__label">{{ $current->native }}</span>
-        <i class="{{ $caretClass }} toapp-lang-switcher__caret" aria-hidden="true"></i>
+        @if($variant === 'compact')
+            <span class="toapp-lang-switcher__code">{{ strtoupper($current->code) }}</span>
+        @else
+            <i class="{{ $iconClass }}" aria-hidden="true"></i>
+            <span class="toapp-lang-switcher__label">{{ $current->native }}</span>
+            <i class="{{ $caretClass }} toapp-lang-switcher__caret" aria-hidden="true"></i>
+        @endif
     </button>
     <div class="toapp-lang-switcher__menu" role="listbox" hidden>
         @foreach($languages as $item)

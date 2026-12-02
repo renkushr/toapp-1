@@ -19,8 +19,17 @@
                 <label class="form-label">@lang('Status')</label>
                 <select name="status" class="form-select">
                     <option value="">@lang('All')</option>
-                    @foreach(['pending','interviewing','approved','rejected'] as $s)
-                        <option value="{{ $s }}" @selected($status === $s)>{{ ucfirst($s) }}</option>
+                    @foreach([
+                        'registered' => 'Registered',
+                        'confirm_information' => 'Confirm information',
+                        'interview_confirmation' => 'Interview confirmation',
+                        'interview_confirmed' => 'Interview confirmed',
+                        'unconfirmed' => 'Unconfirmed',
+                        'agent_confirmed' => 'Agent confirmed',
+                        'approved' => 'Approved',
+                        'rejected' => 'Rejected',
+                    ] as $s => $label)
+                        <option value="{{ $s }}" @selected($status === $s)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
@@ -54,10 +63,11 @@
                         <td class="text-secondary">{{ $application->languages->pluck('name')->implode(', ') ?: '—' }}</td>
                         <td>
                             @php
-                                $badge = match($application->status) {
-                                    'approved' => 'bg-success-lt',
+                                $badge = match($application->flowStatus()) {
+                                    'agent_confirmed', 'approved', 'interview_confirmed' => 'bg-success-lt',
                                     'rejected' => 'bg-danger-lt',
-                                    'interviewing' => 'bg-azure-lt',
+                                    'interview_confirmation', 'unconfirmed' => 'bg-azure-lt',
+                                    'confirm_information' => 'bg-blue-lt',
                                     default => 'bg-warning-lt',
                                 };
                             @endphp

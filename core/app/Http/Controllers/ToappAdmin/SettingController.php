@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ToappAdmin;
 
 use App\Models\GeneralSetting;
+use App\Services\Mail\AmazonSesAccount;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -69,10 +70,20 @@ class SettingController extends Controller
         }
         $mail = (object) ($mail ?: ['name' => 'smtp']);
 
+        $sesStatus = null;
+        if (($mail->name ?? '') === 'ses') {
+            $sesStatus = (new AmazonSesAccount())->statusFromMailConfig($mail);
+        }
+
+        $agentFrom = agentMailFrom();
+
         return view('toapp_admin.settings.email', [
             'pageTitle' => __('Email settings'),
             'settings' => $settings,
             'mail' => $mail,
+            'sesStatus' => $sesStatus,
+            'agentEmailFrom' => $settings->agent_email_from ?: $agentFrom['email'],
+            'agentEmailFromName' => $settings->agent_email_from_name ?: $agentFrom['name'],
         ]);
     }
 
@@ -82,6 +93,8 @@ class SettingController extends Controller
             'email_method' => ['required', 'in:php,smtp,ses,sendgrid,mailjet'],
             'email_from' => ['nullable', 'email', 'max:120'],
             'email_from_name' => ['nullable', 'string', 'max:255'],
+            'agent_email_from' => ['required', 'email', 'max:120'],
+            'agent_email_from_name' => ['required', 'string', 'max:255'],
             'en' => ['nullable', 'boolean'],
             'host' => ['required_if:email_method,smtp', 'nullable', 'string', 'max:120'],
             'port' => ['required_if:email_method,smtp', 'nullable', 'string', 'max:10'],
@@ -169,6 +182,8 @@ class SettingController extends Controller
         if ($request->filled('email_from_name')) {
             $settings->email_from_name = $request->email_from_name;
         }
+        $settings->agent_email_from = strtolower(trim((string) $request->agent_email_from));
+        $settings->agent_email_from_name = trim((string) $request->agent_email_from_name);
         $settings->save();
         cache()->forget('GeneralSetting');
 
@@ -179,22 +194,41 @@ class SettingController extends Controller
     {
         $request->validate([
             'email' => ['required', 'email'],
+            'channel' => ['nullable', 'in:user,agent'],
         ]);
 
         if (!gs('en')) {
             return back()->withErrors(['email' => 'Turn on “Enable email sending” before testing.']);
         }
 
+        $channel = $request->input('channel', 'user');
         $config = gs('mail_config');
         $receiverName = explode('@', $request->email)[0];
-        $subject = strtoupper($config->name ?? 'SMTP') . ' Configuration Success';
-        $message = 'Your email notification setting is configured successfully for ' . gs('site_name');
-
         $user = [
             'username' => $request->email,
             'email' => $request->email,
             'fullname' => $receiverName,
         ];
+
+        if ($channel === 'agent') {
+            $from = agentMailFrom();
+            try {
+                app(\App\Services\AgentMailService::class)->send(
+                    $request->email,
+                    $receiverName,
+                    'To-App Agent mail test',
+                    '<p>Agent email channel is configured.</p><p>From: <strong>'
+                    . e($from['name']) . ' &lt;' . e($from['email']) . '&gt;</strong></p>'
+                );
+            } catch (\Throwable $e) {
+                return back()->withErrors(['email' => $e->getMessage()])->withInput();
+            }
+
+            return back()->with('status', 'Agent test email sent to ' . $request->email . ' from ' . $from['email'] . '.');
+        }
+
+        $subject = strtoupper($config->name ?? 'SMTP') . ' Configuration Success';
+        $message = 'Your email notification setting is configured successfully for ' . gs('site_name');
 
         notify($user, 'DEFAULT', [
             'subject' => $subject,
@@ -203,17 +237,20 @@ class SettingController extends Controller
 
         if (session('mail_error')) {
             $error = (string) session('mail_error');
+            $config = gs('mail_config');
             if (stripos($error, 'authenticate') !== false) {
-                $config = gs('mail_config');
                 if (($config->name ?? '') === 'smtp' && str_contains(strtolower($config->host ?? ''), 'gmail.com')) {
                     $error .= ' For Gmail: use a 16-character App Password (not your login password), and set Email from = your Gmail address.';
                 }
+            }
+            if (($config->name ?? '') === 'ses') {
+                $error = (new AmazonSesAccount())->humanizeSendError($error, $config);
             }
 
             return back()->withErrors(['email' => $error])->withInput();
         }
 
-        return back()->with('status', 'Test email sent to ' . $request->email . ' successfully.');
+        return back()->with('status', 'User/system test email sent to ' . $request->email . ' successfully.');
     }
 
     private function defaultSettings(): GeneralSetting

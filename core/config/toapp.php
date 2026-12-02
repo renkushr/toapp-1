@@ -16,6 +16,10 @@ return [
 
     'agent_url' => rtrim(env('AGENT_PORTAL_URL', 'https://agto-app.com'), '/'),
 
+    // Agent-flow mail only (apply / interview / credentials). Separate from gs('email_from').
+    'agent_email_from' => env('AGENT_EMAIL_FROM', 'agents@to-app.com'),
+    'agent_email_from_name' => env('AGENT_EMAIL_FROM_NAME', 'To-App Agent'),
+
     'investor_url' => rtrim(env('INVESTOR_PORTAL_URL', 'https://investor.to-app.com'), '/'),
 
     // path = serve at /investor on current host (good for testing without DNS)

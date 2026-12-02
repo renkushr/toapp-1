@@ -11,9 +11,8 @@ class AuthController extends Controller
 {
     public function showLogin()
     {
-        return view('agent_applicant.auth.login', [
-            'pageTitle' => __('Applicant Login'),
-        ]);
+        // Applicants use email profile links; agent login is at agto-app.com/agent.
+        return redirect()->away(agentSiteUrl('opportunities'), 302);
     }
 
     public function login(Request $request)

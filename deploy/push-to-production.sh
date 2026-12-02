@@ -24,6 +24,8 @@ rsync -avz --delete \
   --exclude 'apk' \
   --exclude 'docs' \
   --exclude 'scripts' \
+  --exclude 'assets/agent_applications/*' \
+  --exclude 'assets/agent_chat/*' \
   --exclude '.DS_Store' \
   --exclude 'install/index.php' \
   --exclude 'install/admin_toapp2.sql' \

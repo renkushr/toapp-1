@@ -13,7 +13,7 @@ class SecureAttachmentController extends Controller
     {
         abort_unless(Auth::guard('admin')->check(), 403);
 
-        $path = public_path(getFilePath('agentApplication') . '/' . $file->file);
+        $path = toapp_public_path(getFilePath('agentApplication') . '/' . $file->file);
         abort_unless(is_file($path), 404);
 
         return response()->file($path, [
@@ -28,7 +28,7 @@ class SecureAttachmentController extends Controller
     {
         abort_unless(request()->hasValidSignature(), 403);
 
-        $path = public_path(getFilePath('agentChat') . '/' . $attachment->file);
+        $path = toapp_public_path(getFilePath('agentChat') . '/' . $attachment->file);
         abort_unless(is_file($path), 404);
 
         return response()->file($path, [

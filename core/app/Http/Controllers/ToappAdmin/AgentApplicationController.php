@@ -5,9 +5,11 @@ namespace App\Http\Controllers\ToappAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\AgentApplicant;
 use App\Models\AgentApplication;
+use App\Services\AgentApplicationFlowService;
 use App\Services\AgentChatService;
 use App\Services\AgentInterviewService;
 use App\Support\AdminAudit;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -15,7 +17,8 @@ class AgentApplicationController extends Controller
 {
     public function __construct(
         private AgentChatService $chatService,
-        private AgentInterviewService $interviewService
+        private AgentInterviewService $interviewService,
+        private AgentApplicationFlowService $flowService
     ) {
     }
 
@@ -57,10 +60,6 @@ class AgentApplicationController extends Controller
 
         $conversation = $this->interviewService->findOrCreateConversation($application->applicant);
 
-        if ($application->status === AgentApplication::STATUS_PENDING) {
-            $application->update(['status' => AgentApplication::STATUS_INTERVIEWING]);
-        }
-
         $messages = $conversation->messages()->with('attachments')->oldest('id')->get();
         $this->chatService->markReadForRecipient($conversation, 'admin');
 
@@ -69,6 +68,34 @@ class AgentApplicationController extends Controller
             'conversation' => $conversation,
             'messages' => $messages,
         ]);
+    }
+
+    public function confirmInformation(AgentApplication $application)
+    {
+        try {
+            $this->flowService->confirmInformation($application, (int) auth('admin')->id());
+        } catch (Throwable $e) {
+            return back()->withErrors(['flow' => $e->getMessage()]);
+        }
+
+        return back()->with('status', __('Information confirmed. Email sent to the applicant from agents@to-app.com.'));
+    }
+
+    public function scheduleInterview(Request $request, AgentApplication $application)
+    {
+        $data = $request->validate([
+            'interview_date' => ['required', 'date'],
+            'interview_time' => ['required', 'date_format:H:i'],
+        ]);
+
+        try {
+            $interviewAt = Carbon::parse($data['interview_date'] . ' ' . $data['interview_time'], config('app.timezone'));
+            $this->flowService->scheduleInterview($application, $interviewAt, (int) auth('admin')->id());
+        } catch (Throwable $e) {
+            return back()->withErrors(['interview_date' => $e->getMessage()])->withInput();
+        }
+
+        return back()->with('status', __('Interview schedule sent to the applicant from agents@to-app.com.'));
     }
 
     public function sendChat(Request $request, AgentApplication $application)
@@ -92,10 +119,6 @@ class AgentApplicationController extends Controller
             $validated['message'] ?? null,
             $request->file('attachments', [])
         );
-
-        if ($application->status === AgentApplication::STATUS_PENDING) {
-            $application->update(['status' => AgentApplication::STATUS_INTERVIEWING]);
-        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -153,11 +176,11 @@ class AgentApplicationController extends Controller
             'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if ($application->status === AgentApplication::STATUS_REJECTED) {
+        if ($application->isRejected()) {
             return back()->withErrors(['rejection_reason' => __('Application is already rejected.')]);
         }
 
-        if ($application->status === AgentApplication::STATUS_APPROVED) {
+        if ($application->isTerminalApproved()) {
             return back()->withErrors(['rejection_reason' => __('Approved applications cannot be rejected.')]);
         }
 

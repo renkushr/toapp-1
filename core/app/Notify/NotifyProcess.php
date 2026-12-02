@@ -148,6 +148,13 @@ class NotifyProcess{
     protected $sentFrom = null;
 
     /**
+     * Optional From override (email + name). Used by agent mail (agents@to-app.com).
+     *
+     * @var array{email?:string,name?:string}|null
+     */
+    public $fromOverride = null;
+
+    /**
     * Get the final message after replacing the short code.
     *
     * Also custom message will be return from here if notification template doesn't exist.

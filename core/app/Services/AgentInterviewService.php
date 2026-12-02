@@ -35,11 +35,11 @@ class AgentInterviewService
 
     public function approve(AgentApplication $application, int $adminId, ?float $feePercent = 0): Agent
     {
-        if ($application->status === AgentApplication::STATUS_APPROVED) {
+        if ($application->isTerminalApproved()) {
             throw new RuntimeException('Application already approved.');
         }
 
-        if ($application->status === AgentApplication::STATUS_REJECTED) {
+        if ($application->isRejected()) {
             throw new RuntimeException('Rejected applications cannot be approved.');
         }
 
@@ -78,7 +78,7 @@ class AgentInterviewService
             ]);
 
             $application->update([
-                'status' => AgentApplication::STATUS_APPROVED,
+                'status' => AgentApplication::STATUS_AGENT_CONFIRMED,
                 'approved_at' => now(),
                 'reviewed_by' => $adminId,
             ]);
