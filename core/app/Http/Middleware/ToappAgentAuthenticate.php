@@ -22,6 +22,10 @@ class ToappAgentAuthenticate
             return redirect()->route('toapp.agent.login')->withErrors(['username' => 'This agent account is disabled.']);
         }
 
+        if ($agent->must_change_password && !$request->routeIs('toapp.agent.password.force', 'toapp.agent.password.force.update', 'toapp.agent.logout')) {
+            return redirect()->route('toapp.agent.password.force');
+        }
+
         return $next($request);
     }
 }

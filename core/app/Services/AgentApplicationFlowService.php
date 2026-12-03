@@ -10,8 +10,10 @@ use RuntimeException;
 
 class AgentApplicationFlowService
 {
-    public function __construct(private AgentMailService $mail)
-    {
+    public function __construct(
+        private AgentMailService $mail,
+        private AgentRecruitmentMail $recruitmentMail
+    ) {
     }
 
     public function ensureViewToken(AgentApplication $application): string
@@ -26,63 +28,30 @@ class AgentApplicationFlowService
         return $token;
     }
 
-    public function confirmInformation(AgentApplication $application, int $adminId): void
+    public function publicViewUrl(AgentApplication $application): string
     {
-        $application->loadMissing('applicant');
-        $status = $application->flowStatus();
-
-        if (!in_array($status, [
-            AgentApplication::STATUS_REGISTERED,
-            AgentApplication::STATUS_PENDING, // legacy safety
-        ], true)) {
-            throw new RuntimeException('Information was already confirmed for this application.');
-        }
-
-        $email = strtolower(trim((string) $application->applicant?->email));
-        if ($email === '' || str_ends_with($email, '@agents.pending')) {
-            throw new RuntimeException('Applicant email is missing. Update the applicant email before confirming.');
-        }
-
-        $this->ensureViewToken($application);
-
-        $application->update([
-            'status' => AgentApplication::STATUS_CONFIRM_INFORMATION,
-            'information_confirmed_at' => now(),
-            'reviewed_by' => $adminId,
-        ]);
-
-        $this->mail->send(
-            $email,
-            $application->fullName(),
-            'To-App received your agent application',
-            '<p>Our team has confirmed that we received your application information.</p>'
-            . '<p>We will contact you with the next steps for your interview.</p>'
-        );
-
-        AdminAudit::record('agent_application.confirm_information', $application, [
-            'email' => $email,
-        ]);
+        return agentSiteUrl('application/view/' . $this->ensureViewToken($application));
     }
 
-    public function scheduleInterview(AgentApplication $application, Carbon $interviewAt, int $adminId): void
-    {
+    public function scheduleInterview(
+        AgentApplication $application,
+        Carbon $interviewAt,
+        int $adminId
+    ): void {
         $application->loadMissing('applicant');
         $status = $application->flowStatus();
 
         $allowed = [
-            AgentApplication::STATUS_CONFIRM_INFORMATION,
+            AgentApplication::STATUS_REGISTERED,
+            AgentApplication::STATUS_PENDING,
+            AgentApplication::STATUS_CONFIRM_INFORMATION, // legacy leftover
             AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
             AgentApplication::STATUS_UNCONFIRMED,
-            AgentApplication::STATUS_INTERVIEWING, // legacy
+            AgentApplication::STATUS_INTERVIEWING,
         ];
 
         if (!in_array($status, $allowed, true)) {
-            throw new RuntimeException('Confirm information first, then schedule the interview.');
-        }
-
-        $email = strtolower(trim((string) $application->applicant?->email));
-        if ($email === '' || str_ends_with($email, '@agents.pending')) {
-            throw new RuntimeException('Applicant email is missing.');
+            throw new RuntimeException('This application cannot be scheduled for an interview right now.');
         }
 
         if ($interviewAt->lessThanOrEqualTo(now())) {
@@ -91,32 +60,29 @@ class AgentApplicationFlowService
 
         $token = Str::lower((string) Str::ulid());
         $confirmUrl = agentSiteUrl('application/interview/' . $token);
+        $declineUrl = agentSiteUrl('application/interview/' . $token . '/decline');
+        $chatUrl = $this->publicViewUrl($application);
 
         $application->update([
             'status' => AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
             'interview_at' => $interviewAt,
             'interview_sent_at' => now(),
             'interview_confirmed_at' => null,
+            'interview_declined_at' => null,
             'interview_confirm_token' => $token,
             'reviewed_by' => $adminId,
         ]);
 
-        $when = $interviewAt->timezone(config('app.timezone', 'UTC'))->format('D, M j, Y · g:i A T');
-
-        $this->mail->send(
-            $email,
-            $application->fullName(),
-            'To-App interview schedule',
-            '<p>Your interview has been scheduled.</p>'
-            . '<p style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#f5faff;border:1px solid #bfdbfe;">'
-            . '<strong>Date &amp; time:</strong><br>' . e($when)
-            . '</p>'
-            . '<p><a href="' . e($confirmUrl) . '" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#1268f3;color:#fff;text-decoration:none;font-weight:700;">Confirm interview</a></p>'
-            . '<p style="color:#64748b;font-size:14px;">If you do not confirm, your status remains Unconfirmed and our team can send a new schedule.</p>'
+        $this->recruitmentMail->interviewInvitation(
+            $application->fresh(['applicant']),
+            $interviewAt,
+            $confirmUrl,
+            $declineUrl,
+            $chatUrl
         );
 
         AdminAudit::record('agent_application.interview_scheduled', $application, [
-            'email' => $email,
+            'email' => $application->applicant?->email,
             'interview_at' => $interviewAt->toIso8601String(),
         ]);
     }
@@ -145,8 +111,57 @@ class AgentApplicationFlowService
         $application->update([
             'status' => AgentApplication::STATUS_INTERVIEW_CONFIRMED,
             'interview_confirmed_at' => now(),
+            'interview_declined_at' => null,
         ]);
 
-        return $application;
+        try {
+            $this->ensureViewToken($application);
+            $this->recruitmentMail->interviewConfirmed($application->fresh(['applicant']));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $application->fresh();
+    }
+
+    public function declineInterviewByToken(string $token): AgentApplication
+    {
+        $application = AgentApplication::query()
+            ->where('interview_confirm_token', $token)
+            ->first();
+
+        if (!$application) {
+            throw new RuntimeException('Invalid or expired interview link.');
+        }
+
+        if ($application->flowStatus() === AgentApplication::STATUS_UNCONFIRMED
+            && $application->interview_declined_at) {
+            return $application;
+        }
+
+        if (!in_array($application->flowStatus(), [
+            AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+            AgentApplication::STATUS_UNCONFIRMED,
+        ], true)) {
+            throw new RuntimeException('This interview can no longer be declined.');
+        }
+
+        $application->update([
+            'status' => AgentApplication::STATUS_UNCONFIRMED,
+            'interview_declined_at' => now(),
+            'interview_confirmed_at' => null,
+        ]);
+
+        try {
+            $this->recruitmentMail->interviewDeclined($application->fresh(['applicant']));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        AdminAudit::record('agent_application.interview_declined', $application, [
+            'email' => $application->applicant?->email,
+        ]);
+
+        return $application->fresh();
     }
 }

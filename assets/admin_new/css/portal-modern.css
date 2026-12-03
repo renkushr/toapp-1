@@ -758,6 +758,10 @@ body {
         gap: 0.75rem;
     }
 
+    .portal-page-header__title {
+        flex: 0 0 auto;
+    }
+
     .portal-page-header__title .page-title {
         font-size: 1.35rem;
         line-height: 1.25;

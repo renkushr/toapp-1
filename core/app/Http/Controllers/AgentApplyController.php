@@ -8,7 +8,6 @@ use App\Models\AgentApplication;
 use App\Models\AgentApplicationFile;
 use App\Models\AgentLanguage;
 use App\Models\AgentLicenseState;
-use App\Services\AgentMailService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -200,6 +199,8 @@ class AgentApplyController extends Controller
                 'status' => AgentApplicant::STATUS_PENDING_INTERVIEW,
             ]);
 
+            $primaryStateId = (int) ($data['license_states'][0] ?? 0) ?: null;
+
             $application = AgentApplication::create([
                 'applicant_id' => $applicant->id,
                 'first_name' => $data['first_name'],
@@ -208,6 +209,7 @@ class AgentApplyController extends Controller
                 'date_of_birth' => $data['date_of_birth'],
                 'license_number' => $data['license_number'],
                 'license_expiry' => $data['license_expiry'],
+                'primary_license_state_id' => $primaryStateId,
                 'phone' => $data['phone'],
                 'address' => $data['address'],
                 'status' => AgentApplication::STATUS_REGISTERED,
@@ -229,15 +231,7 @@ class AgentApplyController extends Controller
         });
 
         try {
-            $viewUrl = agentSiteUrl('application/view/' . $application->view_token);
-            app(AgentMailService::class)->send(
-                $email,
-                $application->fullName(),
-                'We received your To-App agent application',
-                '<p>Thank you — we received your application.</p>'
-                . '<p><a href="' . e($viewUrl) . '" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#1268f3;color:#fff;text-decoration:none;font-weight:700;">View your submission</a></p>'
-                . '<p style="color:#64748b;font-size:14px;">This link is read-only. Our team will follow up by email.</p>'
-            );
+            app(\App\Services\AgentRecruitmentMail::class)->applicationReceived($application->fresh(['applicant']));
         } catch (Throwable $e) {
             report($e);
         }

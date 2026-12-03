@@ -3,14 +3,19 @@
 namespace App\Http\Controllers\ToappAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Agent;
 use App\Models\AgentApplicant;
 use App\Models\AgentApplication;
+use App\Models\AgentLicenseState;
+use App\Models\AgentPasswordResetRequest;
 use App\Services\AgentApplicationFlowService;
 use App\Services\AgentChatService;
 use App\Services\AgentInterviewService;
+use App\Services\AgentRecruitmentMail;
 use App\Support\AdminAudit;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Throwable;
 
 class AgentApplicationController extends Controller
@@ -18,39 +23,190 @@ class AgentApplicationController extends Controller
     public function __construct(
         private AgentChatService $chatService,
         private AgentInterviewService $interviewService,
-        private AgentApplicationFlowService $flowService
+        private AgentApplicationFlowService $flowService,
+        private AgentRecruitmentMail $recruitmentMail
     ) {
     }
 
     public function index(Request $request)
     {
-        $q = trim((string) $request->get('q', ''));
-        $status = trim((string) $request->get('status', ''));
+        $states = AgentLicenseState::query()->orderBy('sort_order')->orderBy('name')->get();
+        $stateCode = strtoupper(trim((string) $request->get('state', '')));
 
-        $applications = AgentApplication::query()
-            ->with(['applicant', 'licenseStates', 'languages'])
-            ->when($q !== '', function ($query) use ($q) {
-                $query->where(function ($inner) use ($q) {
-                    $inner->where('first_name', 'like', "%{$q}%")
-                        ->orWhere('last_name', 'like', "%{$q}%")
-                        ->orWhere('license_number', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%")
-                        ->orWhereHas('applicant', fn ($a) => $a->where('email', 'like', "%{$q}%"));
-                });
-            })
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->latest()
-            ->paginate(20)
-            ->withQueryString();
+        $selectedState = $stateCode !== ''
+            ? $states->first(fn ($s) => strtoupper((string) $s->code) === $stateCode)
+            : null;
 
-        return view('toapp_admin.agent_applications.index', compact('applications', 'q', 'status'));
+        $counts = AgentApplication::query()
+            ->selectRaw('primary_license_state_id, status, count(*) as total')
+            ->whereNotNull('primary_license_state_id')
+            ->groupBy('primary_license_state_id', 'status')
+            ->get()
+            ->groupBy('primary_license_state_id');
+
+        $stateCards = $states->map(function (AgentLicenseState $state) use ($counts) {
+            $rows = $counts->get($state->id, collect());
+            $red = 0;
+            $green = 0;
+            foreach ($rows as $row) {
+                $status = (string) $row->status;
+                $normalized = match ($status) {
+                    'pending' => AgentApplication::STATUS_REGISTERED,
+                    'interviewing' => AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+                    'approved' => AgentApplication::STATUS_AGENT_CONFIRMED,
+                    default => $status,
+                };
+                if (in_array($normalized, [AgentApplication::STATUS_AGENT_CONFIRMED, AgentApplication::STATUS_APPROVED], true)) {
+                    $green += (int) $row->total;
+                } elseif ($normalized !== AgentApplication::STATUS_REJECTED
+                    && $normalized !== AgentApplication::STATUS_INTERVIEW_CONFIRMED) {
+                    $red += (int) $row->total;
+                }
+            }
+
+            return [
+                'id' => $state->id,
+                'code' => $state->code,
+                'name' => $state->name,
+                'red' => $red,
+                'green' => $green,
+            ];
+        });
+
+        if (!$selectedState) {
+            $firstWithApps = $stateCards->first(fn ($c) => ($c['red'] + $c['green']) > 0);
+            $selectedState = $firstWithApps
+                ? $states->firstWhere('id', $firstWithApps['id'])
+                : $states->first();
+        }
+
+        $sort = $request->query('sort') === 'newest' ? 'newest' : 'oldest';
+        $statusOptions = [
+            'all' => __('All statuses'),
+            AgentApplication::STATUS_REGISTERED => __('Registered'),
+            AgentApplication::STATUS_CONFIRM_INFORMATION => __('Confirm information'),
+            AgentApplication::STATUS_INTERVIEW_CONFIRMATION => __('Interview confirmation'),
+            AgentApplication::STATUS_UNCONFIRMED => __('Unconfirmed'),
+            AgentApplication::STATUS_INTERVIEW_CONFIRMED => __('Interview confirmed'),
+            AgentApplication::STATUS_AGENT_CONFIRMED => __('Agent confirmed'),
+            AgentApplication::STATUS_REJECTED => __('Rejected'),
+        ];
+        $status = (string) $request->query('status', 'all');
+        if (!array_key_exists($status, $statusOptions)) {
+            $status = 'all';
+        }
+        $resetOnly = $request->query('reset') === 'pending';
+
+        $applications = collect();
+        $pendingResetCount = 0;
+        if ($selectedState) {
+            $query = AgentApplication::query()
+                ->with([
+                    'applicant.agent.pendingPasswordResetRequest',
+                    'primaryLicenseState',
+                    'licenseStates',
+                    'languages',
+                    'files',
+                ])
+                ->where('primary_license_state_id', $selectedState->id);
+
+            if ($status !== 'all') {
+                $query->whereIn('status', $this->statusFilterValues($status));
+            }
+
+            if ($sort === 'newest') {
+                $query->orderByDesc('created_at')->orderByDesc('id');
+            } else {
+                $query->orderBy('created_at')->orderBy('id');
+            }
+
+            $applications = $query->get();
+            $pendingResetCount = $applications
+                ->filter(fn (AgentApplication $application) => (bool) $application->applicant?->agent?->pendingPasswordResetRequest)
+                ->count();
+
+            if ($resetOnly) {
+                $applications = $applications
+                    ->filter(fn (AgentApplication $application) => (bool) $application->applicant?->agent?->pendingPasswordResetRequest)
+                    ->values();
+            }
+        }
+
+        return view('toapp_admin.agent_applications.index', [
+            'pageTitle' => __('Agent Applications'),
+            'states' => $stateCards,
+            'selectedState' => $selectedState,
+            'applications' => $applications,
+            'sort' => $sort,
+            'status' => $status,
+            'statusOptions' => $statusOptions,
+            'resetOnly' => $resetOnly,
+            'pendingResetCount' => $pendingResetCount,
+            'listQuery' => array_filter([
+                'sort' => $sort !== 'oldest' ? $sort : null,
+                'status' => $status !== 'all' ? $status : null,
+                'reset' => $resetOnly ? 'pending' : null,
+            ]),
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function statusFilterValues(string $status): array
+    {
+        return match ($status) {
+            AgentApplication::STATUS_REGISTERED => [
+                AgentApplication::STATUS_REGISTERED,
+                AgentApplication::STATUS_PENDING,
+            ],
+            AgentApplication::STATUS_INTERVIEW_CONFIRMATION => [
+                AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+                AgentApplication::STATUS_INTERVIEWING,
+            ],
+            AgentApplication::STATUS_AGENT_CONFIRMED => [
+                AgentApplication::STATUS_AGENT_CONFIRMED,
+                AgentApplication::STATUS_APPROVED,
+            ],
+            default => [$status],
+        };
     }
 
     public function show(AgentApplication $application)
     {
-        $application->load(['applicant', 'licenseStates', 'languages', 'files', 'reviewer']);
+        // Keep detail page as fallback; board is primary.
+        $application->load(['applicant.agent', 'licenseStates', 'languages', 'files', 'reviewer', 'primaryLicenseState']);
 
         return view('toapp_admin.agent_applications.show', compact('application'));
+    }
+
+    public function summary(AgentApplication $application)
+    {
+        $application->load(['applicant', 'licenseStates', 'languages', 'files', 'primaryLicenseState']);
+
+        return response()->json([
+            'id' => $application->id,
+            'name' => $application->fullName(),
+            'email' => $application->applicant?->email,
+            'phone' => $application->phone,
+            'dob' => optional($application->date_of_birth)->format('Y-m-d'),
+            'address' => $application->address,
+            'license_number' => $application->license_number,
+            'license_expiry' => optional($application->license_expiry)->format('Y-m-d'),
+            'primary_state' => $application->primaryLicenseState
+                ? $application->primaryLicenseState->code . ' — ' . $application->primaryLicenseState->name
+                : null,
+            'states' => $application->licenseStates->map(fn ($s) => $s->code . ' — ' . $s->name)->values(),
+            'languages' => $application->languages->pluck('name')->values(),
+            'files' => $application->files->map(fn ($f) => [
+                'name' => $f->original_name,
+                'url' => $f->url(),
+                'size_kb' => round(($f->size ?: 0) / 1024, 1),
+            ])->values(),
+            'status' => $application->statusLabel(),
+            'interview_at' => optional($application->interview_at)->timezone(config('app.timezone'))->format('Y-m-d H:i'),
+            'zoom_link' => $application->zoom_link,
+        ]);
     }
 
     public function chat(AgentApplication $application)
@@ -70,17 +226,6 @@ class AgentApplicationController extends Controller
         ]);
     }
 
-    public function confirmInformation(AgentApplication $application)
-    {
-        try {
-            $this->flowService->confirmInformation($application, (int) auth('admin')->id());
-        } catch (Throwable $e) {
-            return back()->withErrors(['flow' => $e->getMessage()]);
-        }
-
-        return back()->with('status', __('Information confirmed. Email sent to the applicant from agents@to-app.com.'));
-    }
-
     public function scheduleInterview(Request $request, AgentApplication $application)
     {
         $data = $request->validate([
@@ -90,12 +235,16 @@ class AgentApplicationController extends Controller
 
         try {
             $interviewAt = Carbon::parse($data['interview_date'] . ' ' . $data['interview_time'], config('app.timezone'));
-            $this->flowService->scheduleInterview($application, $interviewAt, (int) auth('admin')->id());
+            $this->flowService->scheduleInterview(
+                $application,
+                $interviewAt,
+                (int) auth('admin')->id()
+            );
         } catch (Throwable $e) {
             return back()->withErrors(['interview_date' => $e->getMessage()])->withInput();
         }
 
-        return back()->with('status', __('Interview schedule sent to the applicant from agents@to-app.com.'));
+        return back()->with('status', __('Interview invitation sent from agents@to-app.com.'));
     }
 
     public function sendChat(Request $request, AgentApplication $application)
@@ -153,21 +302,23 @@ class AgentApplicationController extends Controller
     {
         $data = $request->validate([
             'fee_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'temporary_password' => ['nullable', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9]+$/'],
         ]);
 
         try {
-            $agent = $this->interviewService->approve(
+            $result = $this->interviewService->approve(
                 $application,
                 (int) auth('admin')->id(),
-                isset($data['fee_percent']) ? (float) $data['fee_percent'] : 0.0
+                isset($data['fee_percent']) ? (float) $data['fee_percent'] : 0.0,
+                $data['temporary_password'] ?? null
             );
         } catch (Throwable $e) {
             return back()->withErrors(['fee_percent' => $e->getMessage()]);
         }
 
         return redirect()
-            ->route('toapp.admin.agents.edit', $agent)
-            ->with('status', __('Applicant approved. Set ZIP coverage, then the agent can sign in with the same email/password.'));
+            ->route('toapp.admin.agents.edit', $result['agent'])
+            ->with('status', __('Agent account created. Temporary password emailed. Set ZIP coverage next.'));
     }
 
     public function reject(Request $request, AgentApplication $application)
@@ -201,5 +352,55 @@ class AgentApplicationController extends Controller
         ]);
 
         return back()->with('status', __('Application rejected. This email cannot apply again.'));
+    }
+
+    public function sendPasswordReset(AgentApplication $application)
+    {
+        $application->loadMissing('applicant.agent');
+        $agent = $application->applicant?->agent;
+        if (!$agent) {
+            return back()->withErrors(['reset' => __('Create the agent account before sending a password reset.')]);
+        }
+
+        $requestRow = AgentPasswordResetRequest::query()
+            ->where('agent_id', $agent->id)
+            ->pending()
+            ->latest('id')
+            ->first();
+
+        if (!$requestRow) {
+            // Allow admin to force-send even without pending request.
+            $requestRow = AgentPasswordResetRequest::create([
+                'agent_id' => $agent->id,
+                'status' => AgentPasswordResetRequest::STATUS_PENDING,
+                'requested_at' => now(),
+            ]);
+        }
+
+        $temporaryPassword = $this->interviewService->generateTemporaryPassword();
+        $agent->update([
+            'password' => Hash::make($temporaryPassword),
+            'must_change_password' => true,
+        ]);
+
+        $this->recruitmentMail->passwordReset(
+            $agent->email,
+            $agent->name,
+            $agent->username,
+            $temporaryPassword,
+            route('toapp.agent.login')
+        );
+
+        $requestRow->update([
+            'status' => AgentPasswordResetRequest::STATUS_SENT,
+            'processed_at' => now(),
+            'processed_by' => auth('admin')->id(),
+        ]);
+
+        AdminAudit::record('agent.password_reset_sent', $agent, [
+            'application_id' => $application->id,
+        ]);
+
+        return back()->with('status', __('Temporary password emailed to the agent.'));
     }
 }

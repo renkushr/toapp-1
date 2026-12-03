@@ -12,11 +12,16 @@ Route::middleware('toapp.agent.guest')->group(function () {
     Route::get('/', [AuthController::class, 'showLogin'])->name('login');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login.form');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.forgot');
+    Route::post('/forgot-password', [AuthController::class, 'requestForgotPassword'])->middleware('throttle:5,1')->name('password.forgot.submit');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('toapp.agent')->name('logout');
 
 Route::middleware('toapp.agent')->group(function () {
+    Route::get('/password/new', [AuthController::class, 'showForcePassword'])->name('password.force');
+    Route::post('/password/new', [AuthController::class, 'updateForcePassword'])->name('password.force.update');
+
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/reports', [AgentReportController::class, 'index'])->name('reports.index');
 

@@ -8,11 +8,16 @@ use App\Models\AgentApplication;
 use App\Models\AgentConversation;
 use App\Support\AdminAudit;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class AgentInterviewService
 {
+    public function __construct(private AgentRecruitmentMail $recruitmentMail)
+    {
+    }
+
     public function findOrCreateConversation(AgentApplicant $applicant): AgentConversation
     {
         $existing = AgentConversation::query()
@@ -33,7 +38,10 @@ class AgentInterviewService
         ]);
     }
 
-    public function approve(AgentApplication $application, int $adminId, ?float $feePercent = 0): Agent
+    /**
+     * @return array{agent: Agent, temporary_password: string}
+     */
+    public function approve(AgentApplication $application, int $adminId, ?float $feePercent = 0, ?string $temporaryPassword = null): array
     {
         if ($application->isTerminalApproved()) {
             throw new RuntimeException('Application already approved.');
@@ -43,7 +51,11 @@ class AgentInterviewService
             throw new RuntimeException('Rejected applications cannot be approved.');
         }
 
-        $application->loadMissing('applicant');
+        if ($application->flowStatus() !== AgentApplication::STATUS_INTERVIEW_CONFIRMED) {
+            throw new RuntimeException('Confirm the interview before creating the agent account.');
+        }
+
+        $application->loadMissing(['applicant', 'primaryLicenseState']);
         $applicant = $application->applicant;
         if (!$applicant) {
             throw new RuntimeException('Applicant account missing.');
@@ -62,9 +74,20 @@ class AgentInterviewService
             throw new RuntimeException('An agent with this license number already exists.');
         }
 
+        $temporaryPassword = $this->acceptedTemporaryPassword($temporaryPassword);
         $agent = null;
+        $username = null;
 
-        DB::transaction(function () use ($application, $applicant, $adminId, $feePercent, $primaryLicense, &$agent) {
+        DB::transaction(function () use (
+            $application,
+            $applicant,
+            $adminId,
+            $feePercent,
+            $primaryLicense,
+            $temporaryPassword,
+            &$agent,
+            &$username
+        ) {
             $username = $this->uniqueUsername($applicant->email, $application->fullName());
 
             $agent = Agent::create([
@@ -73,7 +96,8 @@ class AgentInterviewService
                 'username' => $username,
                 'license_no' => $primaryLicense,
                 'fee_percent' => $feePercent ?? 0,
-                'password' => $applicant->password, // already hashed
+                'password' => Hash::make($temporaryPassword),
+                'must_change_password' => true,
                 'status' => true,
             ]);
 
@@ -86,6 +110,7 @@ class AgentInterviewService
             $applicant->update([
                 'status' => AgentApplicant::STATUS_APPROVED,
                 'agent_id' => $agent->id,
+                'password' => Hash::make(Str::random(64)),
             ]);
 
             AdminAudit::record('agent_application.approved', $application, [
@@ -95,7 +120,49 @@ class AgentInterviewService
             ]);
         });
 
-        return $agent;
+        $primaryState = $application->primaryLicenseState;
+        $primaryLabel = $primaryState
+            ? trim($primaryState->code . ' — ' . $primaryState->name)
+            : '—';
+
+        $this->recruitmentMail->agentAccepted(
+            $application->fresh(['applicant']),
+            (string) $username,
+            $temporaryPassword,
+            route('toapp.agent.login'),
+            $primaryLabel
+        );
+
+        return [
+            'agent' => $agent,
+            'temporary_password' => $temporaryPassword,
+        ];
+    }
+
+    private function acceptedTemporaryPassword(?string $password): string
+    {
+        $password = trim((string) $password);
+        if ($password === '') {
+            return $this->generateTemporaryPassword();
+        }
+
+        if (!preg_match('/^[A-Za-z0-9]{8,64}$/', $password)) {
+            throw new RuntimeException('Temporary password must be 8–64 letters or numbers.');
+        }
+
+        return $password;
+    }
+
+    public function generateTemporaryPassword(int $length = 12): string
+    {
+        // Readable single-use password (no ambiguous chars).
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        $out = '';
+        for ($i = 0; $i < $length; $i++) {
+            $out .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        return $out;
     }
 
     private function uniqueUsername(string $email, string $fullName): string

@@ -46,6 +46,9 @@
                 </div>
                 <button type="submit" class="btn btn-primary w-100">@lang('Sign in')</button>
             </form>
+            <div class="mt-3 text-center">
+                <a href="{{ route('toapp.agent.password.forgot') }}">@lang('Forgot password?')</a>
+            </div>
         </div>
     </section>
 </div>

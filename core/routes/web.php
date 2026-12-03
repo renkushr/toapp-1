@@ -40,7 +40,10 @@ Route::controller(\App\Http\Controllers\AgentApplyController::class)->group(func
 
 Route::controller(\App\Http\Controllers\AgentApplicationPublicController::class)->group(function () {
     Route::get('/application/view/{token}', 'view')->name('agent.application.view');
+    Route::post('/application/view/{token}/chat', 'chatSend')->middleware('throttle:30,1')->name('agent.application.chat.send');
+    Route::get('/application/view/{token}/chat/messages', 'chatMessages')->middleware('throttle:120,1')->name('agent.application.chat.messages');
     Route::get('/application/interview/{token}', 'confirmInterview')->name('agent.application.interview_confirm');
+    Route::get('/application/interview/{token}/decline', 'declineInterview')->name('agent.application.interview_decline');
 });
 
 Route::controller('SiteController')->group(function () {

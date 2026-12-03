@@ -111,16 +111,8 @@
                                             <button type="button" class="ta-remove-row ta-remove-row--chip" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
                                         </div>
                                         <div class="row g-2">
-                                            <div class="col-md-6">
-                                                <label class="form-label">@lang('License number') <span class="text-danger">*</span></label>
-                                                <input type="text" name="license_numbers[]" class="form-control" value="{{ $group['number'] }}" required>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label class="form-label">@lang('Expiry date') <span class="text-danger">*</span></label>
-                                                <input type="text" name="license_expiries[]" class="form-control ta-datepicker" value="{{ $group['expiry'] }}" placeholder="@lang('Select date')" autocomplete="off" required data-min-date="tomorrow" data-year-to="2045">
-                                            </div>
                                             <div class="col-12">
-                                                <label class="form-label">@lang('License state') <span class="text-danger">*</span></label>
+                                                <label class="form-label ta-license-state-label"><span class="ta-license-state-label__text">{{ $index === 0 ? __('Primary state') : __('License state') }}</span> <span class="text-danger">*</span></label>
                                                 <select name="license_states[]" class="form-select" required>
                                                     <option value="">@lang('Select state')</option>
                                                     @foreach($states as $state)
@@ -129,6 +121,14 @@
                                                         </option>
                                                     @endforeach
                                                 </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">@lang('License number') <span class="text-danger">*</span></label>
+                                                <input type="text" name="license_numbers[]" class="form-control" value="{{ $group['number'] }}" required>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">@lang('Expiry date') <span class="text-danger">*</span></label>
+                                                <input type="text" name="license_expiries[]" class="form-control ta-datepicker" value="{{ $group['expiry'] }}" placeholder="@lang('Select date')" autocomplete="off" required data-min-date="tomorrow" data-year-to="2045">
                                             </div>
                                             <div class="col-12">
                                                 <label class="form-label">@lang('Attach license') <span class="text-danger">*</span></label>
@@ -167,6 +167,15 @@
             <button type="button" class="ta-remove-row ta-remove-row--chip" aria-label="@lang('Remove')" title="@lang('Remove')">−</button>
         </div>
         <div class="row g-2">
+            <div class="col-12">
+                <label class="form-label ta-license-state-label"><span class="ta-license-state-label__text">@lang('License state')</span> <span class="text-danger">*</span></label>
+                <select name="license_states[]" class="form-select" required>
+                    <option value="">@lang('Select state')</option>
+                    @foreach($states as $state)
+                        <option value="{{ $state->id }}">{{ $state->code }} — {{ $state->name }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="col-md-6">
                 <label class="form-label">@lang('License number') <span class="text-danger">*</span></label>
                 <input type="text" name="license_numbers[]" class="form-control" required>
@@ -174,15 +183,6 @@
             <div class="col-md-6">
                 <label class="form-label">@lang('Expiry date') <span class="text-danger">*</span></label>
                 <input type="text" name="license_expiries[]" class="form-control ta-datepicker" placeholder="@lang('Select date')" autocomplete="off" required data-min-date="tomorrow" data-year-to="2045">
-            </div>
-            <div class="col-12">
-                <label class="form-label">@lang('License state') <span class="text-danger">*</span></label>
-                <select name="license_states[]" class="form-select" required>
-                    <option value="">@lang('Select state')</option>
-                    @foreach($states as $state)
-                        <option value="{{ $state->id }}">{{ $state->code }} — {{ $state->name }}</option>
-                    @endforeach
-                </select>
             </div>
             <div class="col-12">
                 <label class="form-label">@lang('Attach license') <span class="text-danger">*</span></label>
@@ -576,6 +576,8 @@
         list.querySelectorAll('[data-license-group]').forEach((card, index) => {
             const num = card.querySelector('.ta-license-card__num');
             if (num) num.textContent = String(index + 1);
+            const stateLabel = card.querySelector('.ta-license-state-label__text');
+            if (stateLabel) stateLabel.textContent = index === 0 ? @json(__('Primary state')) : @json(__('License state'));
             const file = card.querySelector('.ta-license-file');
             const label = card.querySelector('.ta-file__btn');
             if (file) {

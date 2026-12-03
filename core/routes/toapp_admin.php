@@ -123,14 +123,15 @@ Route::middleware('toapp.admin')->group(function () {
 
     Route::get('/agent-applications', [AgentApplicationController::class, 'index'])->middleware('toapp.admin.can:agents')->name('agent_applications.index');
     Route::get('/agent-applications/files/{file}', [\App\Http\Controllers\SecureAttachmentController::class, 'agentApplicationFile'])->middleware('toapp.admin.can:agents')->name('agent_applications.files.download');
+    Route::get('/agent-applications/{application}/summary', [AgentApplicationController::class, 'summary'])->middleware('toapp.admin.can:agents')->name('agent_applications.summary');
     Route::get('/agent-applications/{application}', [AgentApplicationController::class, 'show'])->middleware('toapp.admin.can:agents')->name('agent_applications.show');
-    Route::post('/agent-applications/{application}/confirm-information', [AgentApplicationController::class, 'confirmInformation'])->middleware('toapp.admin.can:agents')->name('agent_applications.confirm_information');
     Route::post('/agent-applications/{application}/schedule-interview', [AgentApplicationController::class, 'scheduleInterview'])->middleware('toapp.admin.can:agents')->name('agent_applications.schedule_interview');
     Route::get('/agent-applications/{application}/chat', [AgentApplicationController::class, 'chat'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat');
     Route::post('/agent-applications/{application}/chat', [AgentApplicationController::class, 'sendChat'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat.send');
     Route::get('/agent-applications/{application}/chat/messages', [AgentApplicationController::class, 'chatMessages'])->middleware('toapp.admin.can:agents')->name('agent_applications.chat.messages');
     Route::post('/agent-applications/{application}/approve', [AgentApplicationController::class, 'approve'])->middleware('toapp.admin.can:agents')->name('agent_applications.approve');
     Route::post('/agent-applications/{application}/reject', [AgentApplicationController::class, 'reject'])->middleware('toapp.admin.can:agents')->name('agent_applications.reject');
+    Route::post('/agent-applications/{application}/password-reset', [AgentApplicationController::class, 'sendPasswordReset'])->middleware('toapp.admin.can:agents')->name('agent_applications.password_reset');
 
     Route::get('/agent-catalog/states', [AgentCatalogController::class, 'states'])->middleware('toapp.admin.can:agents')->name('agent_catalog.states');
     Route::post('/agent-catalog/states', [AgentCatalogController::class, 'storeState'])->middleware('toapp.admin.can:agents')->name('agent_catalog.states.store');

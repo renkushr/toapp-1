@@ -31,11 +31,17 @@ class AgentApplication extends Model
         'interview_at' => 'datetime',
         'interview_sent_at' => 'datetime',
         'interview_confirmed_at' => 'datetime',
+        'interview_declined_at' => 'datetime',
     ];
 
     public function applicant()
     {
         return $this->belongsTo(AgentApplicant::class, 'applicant_id');
+    }
+
+    public function primaryLicenseState()
+    {
+        return $this->belongsTo(AgentLicenseState::class, 'primary_license_state_id');
     }
 
     public function licenseStates()
@@ -165,19 +171,27 @@ class AgentApplication extends Model
         return $steps;
     }
 
-    public function canConfirmInformation(): bool
-    {
-        return in_array($this->flowStatus(), [self::STATUS_REGISTERED, self::STATUS_PENDING], true);
-    }
-
     public function canScheduleInterview(): bool
     {
         return in_array($this->flowStatus(), [
+            self::STATUS_REGISTERED,
+            self::STATUS_PENDING,
             self::STATUS_CONFIRM_INFORMATION,
             self::STATUS_INTERVIEW_CONFIRMATION,
             self::STATUS_UNCONFIRMED,
             self::STATUS_INTERVIEWING,
         ], true);
+    }
+
+    public function needsReschedule(): bool
+    {
+        return $this->flowStatus() === self::STATUS_UNCONFIRMED
+            || ($this->interview_declined_at && !$this->isTerminalApproved() && !$this->isRejected());
+    }
+
+    public function canCreateAgentAccount(): bool
+    {
+        return $this->flowStatus() === self::STATUS_INTERVIEW_CONFIRMED;
     }
 
     public function isTerminalApproved(): bool
@@ -188,5 +202,47 @@ class AgentApplication extends Model
     public function isRejected(): bool
     {
         return $this->flowStatus() === self::STATUS_REJECTED;
+    }
+
+    /** Red badge bucket: still in steps 1–3 (not confirmed interview, not agent yet). */
+    public function isPipelineEarly(): bool
+    {
+        if ($this->isRejected() || $this->isTerminalApproved()) {
+            return false;
+        }
+
+        return !in_array($this->flowStatus(), [self::STATUS_INTERVIEW_CONFIRMED], true);
+    }
+
+    /**
+     * Board column completion helpers for the mockup table.
+     *
+     * @return array{information:bool,received:bool,invitation:bool,response:string,account:bool}
+     * response: pending|confirmed|declined
+     */
+    public function boardProgress(): array
+    {
+        $status = $this->flowStatus();
+        $invitationSent = filled($this->interview_sent_at) || in_array($status, [
+            self::STATUS_INTERVIEW_CONFIRMATION,
+            self::STATUS_INTERVIEW_CONFIRMED,
+            self::STATUS_UNCONFIRMED,
+            self::STATUS_AGENT_CONFIRMED,
+        ], true);
+
+        $response = 'pending';
+        if ($status === self::STATUS_INTERVIEW_CONFIRMED || $status === self::STATUS_AGENT_CONFIRMED) {
+            $response = 'confirmed';
+        } elseif ($status === self::STATUS_UNCONFIRMED || filled($this->interview_declined_at)) {
+            $response = 'declined';
+        }
+
+        return [
+            'information' => true,
+            'received' => true,
+            'invitation' => $invitationSent,
+            'response' => $response,
+            'account' => $this->isTerminalApproved(),
+        ];
     }
 }

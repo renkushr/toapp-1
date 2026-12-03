@@ -13,9 +13,26 @@ class Agent extends Authenticatable
         'remember_token',
     ];
 
+    protected $casts = [
+        'must_change_password' => 'boolean',
+        'status' => 'integer',
+    ];
+
     public function zipCodes()
     {
         return $this->hasMany(AgentZipCode::class);
+    }
+
+    public function passwordResetRequests()
+    {
+        return $this->hasMany(AgentPasswordResetRequest::class);
+    }
+
+    public function pendingPasswordResetRequest()
+    {
+        return $this->hasOne(AgentPasswordResetRequest::class)
+            ->where('status', AgentPasswordResetRequest::STATUS_PENDING)
+            ->latestOfMany();
     }
 
     public function users()
