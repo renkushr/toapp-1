@@ -113,11 +113,25 @@ class AgentApplicationFlowService
             throw new RuntimeException('This interview can no longer be confirmed.');
         }
 
-        $application->update([
-            'status' => AgentApplication::STATUS_INTERVIEW_CONFIRMED,
-            'interview_confirmed_at' => now(),
-            'interview_declined_at' => null,
-        ]);
+        // Atomic transition: email scanners / double clicks can hit this link several
+        // times at once. Only the request that actually flips the row sends the email.
+        $updated = AgentApplication::query()
+            ->whereKey($application->getKey())
+            ->whereIn('status', [
+                AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+                AgentApplication::STATUS_INTERVIEWING,
+                AgentApplication::STATUS_UNCONFIRMED,
+            ])
+            ->update([
+                'status' => AgentApplication::STATUS_INTERVIEW_CONFIRMED,
+                'interview_confirmed_at' => now(),
+                'interview_declined_at' => null,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
+            return $application->fresh();
+        }
 
         try {
             $this->ensureViewToken($application);
@@ -152,11 +166,21 @@ class AgentApplicationFlowService
             throw new RuntimeException('This interview can no longer be declined.');
         }
 
-        $application->update([
-            'status' => AgentApplication::STATUS_UNCONFIRMED,
-            'interview_declined_at' => now(),
-            'interview_confirmed_at' => null,
-        ]);
+        // Atomic transition (see confirmInterviewByToken): send the decline email once.
+        $updated = AgentApplication::query()
+            ->whereKey($application->getKey())
+            ->where('status', $application->status)
+            ->whereNull('interview_declined_at')
+            ->update([
+                'status' => AgentApplication::STATUS_UNCONFIRMED,
+                'interview_declined_at' => now(),
+                'interview_confirmed_at' => null,
+                'updated_at' => now(),
+            ]);
+
+        if ($updated === 0) {
+            return $application->fresh();
+        }
 
         try {
             $this->recruitmentMail->interviewDeclined($application->fresh(['applicant']));

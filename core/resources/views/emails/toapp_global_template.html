@@ -7,46 +7,58 @@
   <meta name="supported-color-schemes" content="light">
   <title>To-App</title>
 </head>
-<body style="margin:0;padding:0;background:#eef4fb;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef4fb;margin:0;padding:0;">
+<body style="margin:0;padding:0;background:#f3f5fa;font-family:'Helvetica Neue',Arial,Helvetica,sans-serif;color:#0f172a;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f5fa;margin:0;padding:0;">
     <tr>
-      <td align="center" style="padding:32px 16px;">
+      <td align="center" style="padding:36px 16px 40px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+
+          <!-- Logo -->
           <tr>
-            <td align="left" style="padding:0 8px 18px 8px;">
-              <img src="https://to-app.com/assets/global/img/toapp-icon.png" width="40" height="40" alt="" style="display:inline-block;vertical-align:middle;border:0;outline:none;text-decoration:none;">
-              <img src="https://to-app.com/assets/global/img/toapp-wordmark.png" width="72" height="32" alt="To-App" style="display:inline-block;vertical-align:middle;border:0;outline:none;text-decoration:none;margin-left:8px;">
+            <td align="center" style="padding:0 0 28px 0;">
+              <a href="https://to-app.com" style="text-decoration:none;border:0;">
+                <img src="https://to-app.com/assets/global/img/tologo.png" width="132" height="61" alt="To-App" style="display:block;width:132px;height:auto;border:0;outline:none;text-decoration:none;">
+              </a>
             </td>
           </tr>
+
+          <!-- Card -->
           <tr>
-            <td style="background:#ffffff;border:1px solid #dbe7f5;border-radius:18px;overflow:hidden;box-shadow:0 12px 30px rgba(15,58,95,0.08);">
+            <td style="background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e4e9f2;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="height:6px;background:linear-gradient(90deg,#1268f3,#13c8d6);font-size:0;line-height:0;">&nbsp;</td>
+                  <td style="height:5px;font-size:0;line-height:0;background:#fbbf24;background-image:linear-gradient(90deg,#fbbf24 0%,#f97316 50%,#1e88f5 100%);">&nbsp;</td>
                 </tr>
                 <tr>
-                  <td style="padding:28px 28px 8px 28px;">
-                    <p style="margin:0;font-size:22px;line-height:1.35;font-weight:800;letter-spacing:-0.03em;color:#0b2033;">Hello {{fullname}}</p>
+                  <td style="padding:36px 40px 0 40px;">
+                    <p style="margin:0;font-size:20px;line-height:1.4;font-weight:700;color:#0b2033;">Hello {{fullname}},</p>
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding:18px 28px 28px 28px;font-size:16px;line-height:1.65;color:#334155;">
+                  <td style="padding:16px 40px 36px 40px;font-size:16px;line-height:1.7;color:#334155;" class="toapp-body">
                     {{message}}
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
+
+          <!-- Footer -->
           <tr>
-            <td align="center" style="padding:22px 12px 0 12px;">
-              <p style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#64748b;">
-                This message was sent by To-App.
+            <td align="center" style="padding:28px 24px 0 24px;">
+              <p style="margin:0 0 6px 0;font-size:13px;line-height:1.6;color:#64748b;">
+                To-App &middot; Tonkow Tek LLP
               </p>
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#94a3b8;">
-                © 2026 To-App. All rights reserved.
+              <p style="margin:0 0 14px 0;font-size:13px;line-height:1.6;">
+                <a href="https://to-app.com" style="color:#1e88f5;text-decoration:none;font-weight:600;">to-app.com</a>
+              </p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#94a3b8;">
+                This is an automated message from To-App. Please do not reply directly to this email.<br>
+                &copy; 2026 To-App. All rights reserved.
               </p>
             </td>
           </tr>
+
         </table>
       </td>
     </tr>

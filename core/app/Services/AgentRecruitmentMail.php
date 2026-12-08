@@ -21,7 +21,7 @@ class AgentRecruitmentMail
             $email,
             $this->mailName($application),
             'Application Received | To-App Agent Opportunities',
-            $this->wrap($this->mailFirstName($application), '
+            $this->wrap('
                 <p>Thank you for your interest in joining To-App as an Insurance Agent.</p>
                 <p>We are pleased to confirm that your application has been successfully received. Our recruitment team is currently reviewing your submitted information, insurance license credentials, and supporting documents.</p>
                 <p>Once the review is complete, qualified applicants will receive a separate email with an interview invitation.</p>
@@ -49,7 +49,7 @@ class AgentRecruitmentMail
             $email,
             $this->mailName($application),
             'Interview Invitation | To-App Agent Opportunities',
-            $this->wrap($this->mailFirstName($application), '
+            $this->wrap('
                 <p>Following our initial review of your application, we are pleased to invite you to a virtual interview with the To-App Recruitment Team.</p>
                 <p>During the interview, we will discuss your professional background, introduce the To-App platform, and explore the opportunity to join our agent network.</p>
                 <p><strong>Interview Details</strong></p>
@@ -99,7 +99,7 @@ class AgentRecruitmentMail
             $email,
             $this->mailName($application),
             'Interview Confirmed | To-App Agent Opportunities',
-            $this->wrap($this->mailFirstName($application), '
+            $this->wrap('
                 <p>Your interview with the To-App Recruitment Team has been successfully confirmed.</p>
                 <p><strong>Confirmed Interview Details</strong></p>
                 ' . $details . $chatBtn . '
@@ -116,7 +116,7 @@ class AgentRecruitmentMail
             $email,
             $this->mailName($application),
             'Interview Rescheduling | To-App Agent Opportunities',
-            $this->wrap($this->mailFirstName($application), '
+            $this->wrap('
                 <p>Thank you for your response.</p>
                 <p>We understand that you are unable to attend the scheduled interview.</p>
                 <p>Our recruitment team will arrange an alternative interview date and time. You will receive a new interview invitation once the updated schedule has been confirmed by our team.</p>
@@ -138,7 +138,7 @@ class AgentRecruitmentMail
             $email,
             $this->mailName($application),
             'Congratulations! Welcome to the To-App Agent Network',
-            $this->wrap($this->mailFirstName($application), '
+            $this->wrap('
                 <p><strong>Congratulations!</strong></p>
                 <p>We are pleased to inform you that you have successfully passed your interview and have been accepted to join the To-App Agent Network.</p>
                 <p>We are excited to welcome you to our growing community of insurance professionals.</p>
@@ -162,12 +162,11 @@ class AgentRecruitmentMail
     public function passwordReset(string $toEmail, string $fullName, string $username, string $temporaryPassword, string $loginUrl): void
     {
         $cleanName = $this->withoutNotApplicable($fullName);
-        $first = explode(' ', $cleanName)[0] ?: 'Agent';
         $this->mail->send(
             $toEmail,
             $cleanName,
             'Password Reset | To-App Agent Portal',
-            $this->wrap($first, '
+            $this->wrap('
                 <p>Your To-App Agent password has been reset by our team.</p>
                 <p style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#f5faff;border:1px solid #bfdbfe;">
                     <strong>Username:</strong> ' . e($username) . '<br>
@@ -199,18 +198,6 @@ class AgentRecruitmentMail
         ]));
     }
 
-    protected function mailFirstName(AgentApplication $application): string
-    {
-        $first = $this->withoutNotApplicable((string) $application->first_name);
-        if ($first !== '') {
-            return explode(' ', $first)[0];
-        }
-
-        $name = $this->mailName($application);
-
-        return $name !== '' ? explode(' ', $name)[0] : 'Applicant';
-    }
-
     protected function withoutNotApplicable(string $value): string
     {
         $parts = preg_split('/\s+/', trim($value)) ?: [];
@@ -219,12 +206,10 @@ class AgentRecruitmentMail
         return implode(' ', $kept);
     }
 
-    protected function wrap(string $firstName, string $bodyHtml): string
+    /** The greeting ("Hello {{fullname}},") comes from the global email shell. */
+    protected function wrap(string $bodyHtml): string
     {
-        $name = trim($firstName) !== '' ? e($firstName) : 'Applicant';
-
-        return '<p>Dear ' . $name . ',</p>'
-            . $bodyHtml
+        return $bodyHtml
             . '<p>Best regards,<br>To-App Recruitment Team<br>Tonkow Tek LLP</p>';
     }
 }

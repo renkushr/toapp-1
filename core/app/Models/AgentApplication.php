@@ -74,9 +74,10 @@ class AgentApplication extends Model
         return $this->belongsTo(Admin::class, 'reviewed_by');
     }
 
+    /** Full name without "N/A"/"NA" placeholders (e.g. an applicant with no middle name). */
     public function fullName(): string
     {
-        return trim(collect([$this->first_name, $this->middle_name, $this->last_name])->filter()->implode(' '));
+        return $this->displayName();
     }
 
     public function displayName(): string
