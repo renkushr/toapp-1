@@ -21,3 +21,18 @@
     </main>
 </div>
 @endsection
+
+@if(!empty($trackLead))
+@push('script')
+<script>
+if (window.fbq) {
+    fbq('track', 'Lead');
+}
+if (window.history && window.history.replaceState) {
+    var url = new URL(window.location.href);
+    url.searchParams.delete('lead');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+}
+</script>
+@endpush
+@endif

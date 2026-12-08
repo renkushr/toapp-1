@@ -23,6 +23,7 @@
 ])
     @stack('style-lib')
     @stack('style')
+    @include('partials.meta_pixel')
 
 </head>
 @php echo loadExtension('google-analytics') @endphp

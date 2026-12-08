@@ -79,6 +79,50 @@ class AgentApplication extends Model
         return trim(collect([$this->first_name, $this->middle_name, $this->last_name])->filter()->implode(' '));
     }
 
+    public function displayName(): string
+    {
+        return trim(collect([$this->first_name, $this->middle_name, $this->last_name])
+            ->map(fn ($part) => $this->displayValue($part))
+            ->filter()
+            ->implode(' '));
+    }
+
+    public function displayValue(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' || $this->isNotApplicable($value) ? null : $value;
+    }
+
+    public function displayLicenseNumber(): ?string
+    {
+        $parts = preg_split('/\s*,\s*/', (string) $this->license_number) ?: [];
+        $kept = array_values(array_filter(array_map(fn ($part) => $this->displayValue($part), $parts)));
+
+        return $kept === [] ? null : implode(', ', $kept);
+    }
+
+    public function displayAddress(): ?string
+    {
+        $lines = preg_split("/\r\n|\n|\r/", (string) $this->address) ?: [];
+        $kept = [];
+        foreach ($lines as $line) {
+            $clean = $this->displayValue($line);
+            if ($clean !== null) {
+                $kept[] = $clean;
+            }
+        }
+
+        return $kept === [] ? null : implode("\n", $kept);
+    }
+
+    public function isNotApplicable(mixed $value): bool
+    {
+        $value = trim((string) $value);
+
+        return strcasecmp($value, 'N/A') === 0 || strcasecmp($value, 'NA') === 0;
+    }
+
     /**
      * Normalize legacy statuses into the current flow vocabulary.
      */
@@ -178,6 +222,7 @@ class AgentApplication extends Model
             self::STATUS_PENDING,
             self::STATUS_CONFIRM_INFORMATION,
             self::STATUS_INTERVIEW_CONFIRMATION,
+            self::STATUS_INTERVIEW_CONFIRMED,
             self::STATUS_UNCONFIRMED,
             self::STATUS_INTERVIEWING,
         ], true);

@@ -1,6 +1,6 @@
 @php
     $admin = auth('admin')->user();
-    $canAgents = $admin?->canAccess('agents');
+    $canAgents = $admin?->canAccess('agent_reports');
     $canReports = $admin?->canAccess('reports');
 @endphp
 <section class="ta-tabs">

@@ -8,6 +8,7 @@ use App\Models\AgentApplication;
 use App\Models\AgentApplicationFile;
 use App\Models\AgentLanguage;
 use App\Models\AgentLicenseState;
+use App\Support\UsZip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -106,7 +107,12 @@ class AgentApplyController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'phone' => ['required', 'string', 'max:40'],
-            'address' => ['required', 'string', 'max:2000'],
+            'address_street' => ['required', 'string', 'max:200'],
+            'address_unit' => ['nullable', 'string', 'max:100'],
+            'address_city' => ['required', 'string', 'max:100'],
+            'address_state_id' => ['required', 'integer', Rule::exists('agent_license_states', 'id')->where('is_active', 1)],
+            'address_zip' => ['required', 'string', 'max:10'],
+            'address_country' => ['required', 'in:USA'],
             'license_numbers' => ['required', 'array', 'min:1', 'max:5'],
             'license_numbers.*' => ['required', 'string', 'max:80'],
             'license_expiries' => ['required', 'array', 'min:1'],
@@ -123,7 +129,17 @@ class AgentApplyController extends Controller
             'middle_name.required' => __('Middle name is required. Enter N/A if you do not have one.'),
             'licenses.*.max' => __('Each file must be :maxMB or smaller.', ['maxMB' => '10MB']),
             'licenses.*.mimes' => __('Only PDF or image files are allowed (JPG, PNG, WEBP).'),
+            'address_zip.required' => __('Enter a ZIP code.'),
         ]);
+
+        $zip = UsZip::normalize($data['address_zip']);
+        if (!$zip) {
+            return back()
+                ->withInput()
+                ->withErrors(['address_zip' => __('Enter a valid US ZIP code.')]);
+        }
+        $data['address_zip'] = $zip;
+        $data['address'] = $this->formatResidentialAddress($data);
 
         if (count($licenseStates) !== count($licenseNumbers)) {
             return back()
@@ -230,26 +246,55 @@ class AgentApplyController extends Controller
             }
         });
 
+        $application = $application->fresh(['applicant', 'primaryLicenseState']);
+
         try {
-            app(\App\Services\AgentRecruitmentMail::class)->applicationReceived($application->fresh(['applicant']));
+            app(\App\Services\AgentRecruitmentMail::class)->applicationReceived($application);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        try {
+            app(\App\Services\LineTeamNotifyService::class)->notifyApplication($application);
         } catch (Throwable $e) {
             report($e);
         }
 
         return redirect()
             ->route('agent.apply.success')
-            ->with('status', __('Application received. Our team will review your information shortly.'));
+            ->with('status', __('Application received. Our team will review your information shortly.'))
+            ->with('meta_lead', true);
     }
 
     public function success(Request $request)
     {
         if (!isAgentPortalHost($request)) {
-            return redirect()->away(agentSiteUrl('agent/apply/success'), 302);
+            $url = agentSiteUrl('agent/apply/success');
+            if (session('meta_lead')) {
+                $url .= '?lead=1';
+            }
+
+            return redirect()->away($url, 302);
         }
 
         $pageTitle = __('Application submitted');
+        $trackLead = $request->boolean('lead') || (bool) session('meta_lead');
 
-        return view('Template::agent_apply_success', compact('pageTitle'));
+        return view('Template::agent_apply_success', compact('pageTitle', 'trackLead'));
+    }
+
+    private function formatResidentialAddress(array $data): string
+    {
+        $state = AgentLicenseState::query()->find($data['address_state_id']);
+        $lines = [trim($data['address_street'])];
+        $unit = trim((string) ($data['address_unit'] ?? ''));
+        if ($unit !== '' && strcasecmp($unit, 'N/A') !== 0) {
+            $lines[] = $unit;
+        }
+        $lines[] = trim($data['address_city']) . ', ' . ($state?->code ?: '') . ' ' . $data['address_zip'];
+        $lines[] = 'USA';
+
+        return implode("\n", array_filter($lines, fn ($line) => $line !== ''));
     }
 
     /** @deprecated Step account creation removed — keep redirect for old bookmarks. */

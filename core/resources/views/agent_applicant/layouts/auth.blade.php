@@ -31,6 +31,7 @@
             margin-bottom: 1.25rem;
         }
     </style>
+    @include('partials.meta_pixel')
 </head>
 <body class="d-flex flex-column agent-applicant-auth">
     <div class="page page-center">

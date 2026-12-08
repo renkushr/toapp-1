@@ -1,10 +1,10 @@
 <div class="list-group list-group-flush portal-help-list">
     @foreach([
-        [__('Super Admin'), __('Full owner access. Keep this for trusted operators only.'), __('All')],
-        [__('Operations'), __('Members, packages, referral reports, support and readiness.'), __('Ops')],
-        [__('Finance'), __('Deposit, withdrawal, package approval, balance adjustment and reports.'), __('Money')],
-        [__('Support'), __('Help desk and member review without money controls.'), __('Care')],
-        [__('Viewer'), __('Read-only dashboard and reports for owner review.'), __('Read')],
+        [__('Super Admin'), __('Opens every menu and chooses the menus for every other admin.'), __('All')],
+        [__('Operations'), __('Starts with members, products, agents, referrals, and support. Menus can be changed.'), __('Ops')],
+        [__('Finance'), __('Starts with deposits, withdrawals, balances, and reports. Menus can be changed.'), __('Money')],
+        [__('Support'), __('Starts with members and support. Menus can be changed.'), __('Care')],
+        [__('Viewer'), __('Starts with dashboard and reports. Menus can be changed.'), __('Read')],
     ] as [$role, $desc, $tag])
         <div class="list-group-item d-flex justify-content-between gap-3">
             <div>

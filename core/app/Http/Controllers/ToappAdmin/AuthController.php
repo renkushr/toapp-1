@@ -42,7 +42,7 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('toapp.admin.dashboard'));
+        return redirect()->intended(route($admin->homeRouteName()));
     }
 
     public function logout(Request $request)

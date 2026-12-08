@@ -35,22 +35,12 @@ class AdminUserController extends Controller
 
     public function create()
     {
-        return view('toapp_admin.admins.create', [
-            'pageTitle' => __('New Admin'),
-            'admin' => null,
-            'roles' => Admin::roleLabels(),
-            'permissions' => Admin::permissionLabels(),
-        ]);
+        return view('toapp_admin.admins.create', $this->formData(null, __('New Admin')));
     }
 
     public function edit(Admin $admin)
     {
-        return view('toapp_admin.admins.edit', [
-            'pageTitle' => __('Edit Admin'),
-            'admin' => $admin,
-            'roles' => Admin::roleLabels(),
-            'permissions' => Admin::permissionLabels(),
-        ]);
+        return view('toapp_admin.admins.edit', $this->formData($admin, __('Edit Admin')));
     }
 
     public function store(Request $request)
@@ -63,7 +53,7 @@ class AdminUserController extends Controller
             'username' => $data['username'],
             'password' => Hash::make($data['password']),
             'role' => $data['role'],
-            'permissions' => $this->validPermissions($request),
+            'permissions' => $this->storedAccess($data['role'], $request),
             'status' => $request->boolean('status'),
         ]);
 
@@ -94,7 +84,7 @@ class AdminUserController extends Controller
             'email' => $data['email'],
             'username' => $data['username'],
             'role' => $data['role'],
-            'permissions' => $this->validPermissions($request),
+            'permissions' => $this->storedAccess($data['role'], $request),
             'status' => $nextStatus,
         ]);
 
@@ -127,16 +117,38 @@ class AdminUserController extends Controller
             'password' => [$admin ? 'nullable' : 'required', 'string', 'min:8', 'max:128'],
             'role' => ['required', Rule::in(array_keys(Admin::roleLabels()))],
             'permissions' => ['nullable', 'array'],
-            'permissions.*' => [Rule::in(array_keys(Admin::permissionLabels()))],
+            'permissions.*' => [Rule::in(Admin::assignableAccessKeys())],
             'status' => ['nullable', 'boolean'],
         ]);
     }
 
-    private function validPermissions(Request $request): array
+    private function formData(?Admin $admin, string $pageTitle): array
     {
+        $roleMenus = [];
+        foreach (array_keys(Admin::roleLabels()) as $role) {
+            $roleMenus[$role] = Admin::defaultAccessKeys($role);
+        }
+
+        return [
+            'pageTitle' => $pageTitle,
+            'admin' => $admin,
+            'roles' => Admin::roleLabels(),
+            'menus' => Admin::menuCatalog(),
+            'actions' => Admin::actionLabels(),
+            'roleMenus' => $roleMenus,
+            'selectedAccess' => $admin ? $admin->selectedAccessKeys() : Admin::defaultAccessKeys(Admin::ROLE_SUPER_ADMIN),
+        ];
+    }
+
+    private function storedAccess(string $role, Request $request): ?array
+    {
+        if ($role === Admin::ROLE_SUPER_ADMIN) {
+            return null;
+        }
+
         return array_values(array_intersect(
             (array) $request->input('permissions', []),
-            array_keys(Admin::permissionLabels())
+            Admin::assignableAccessKeys()
         ));
     }
 

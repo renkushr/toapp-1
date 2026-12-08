@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ asset('assets/global/css/bootstrap.min.css') }}">
     <!-- dashdoard main css -->
     <link rel="stylesheet" href="{{ asset('assets/errors/css/main.css') }}">
+    @include('partials.meta_pixel')
 </head>
 
 <body>

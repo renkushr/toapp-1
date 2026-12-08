@@ -27,7 +27,7 @@
                 @if($application->interview_at)
                     <div class="mt-3 text-secondary">
                         @lang('Scheduled interview'):
-                        <strong>{{ $application->interview_at->timezone(config('app.timezone'))->format('D, M j, Y · g:i A') }}</strong>
+                        <strong>{{ $application->interview_at->timezone('America/Los_Angeles')->format('D, M j, Y · g:i A') }} PT</strong>
                         · @lang('To-App interview chat')
                     </div>
                 @endif
@@ -38,7 +38,7 @@
     <div class="col-lg-8">
         <div class="card">
             <div class="card-header">
-                <h3 class="card-title">{{ $application->fullName() }}</h3>
+                <h3 class="card-title">{{ $application->displayName() }}</h3>
             </div>
             <div class="card-body">
                 <div class="datagrid">
@@ -46,18 +46,22 @@
                         <div class="datagrid-title">@lang('Email')</div>
                         <div class="datagrid-content">{{ $application->applicant?->email }}</div>
                     </div>
+                    @if($application->displayValue($application->phone))
                     <div class="datagrid-item">
                         <div class="datagrid-title">@lang('Phone')</div>
-                        <div class="datagrid-content">{{ $application->phone }}</div>
+                        <div class="datagrid-content">{{ $application->displayValue($application->phone) }}</div>
                     </div>
+                    @endif
                     <div class="datagrid-item">
                         <div class="datagrid-title">@lang('Primary state')</div>
                         <div class="datagrid-content">{{ $application->primaryLicenseState ? $application->primaryLicenseState->code.' — '.$application->primaryLicenseState->name : '—' }}</div>
                     </div>
+                    @if($application->displayLicenseNumber())
                     <div class="datagrid-item">
                         <div class="datagrid-title">@lang('License number')</div>
-                        <div class="datagrid-content"><code>{{ $application->license_number }}</code></div>
+                        <div class="datagrid-content"><code>{{ $application->displayLicenseNumber() }}</code></div>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -84,13 +88,17 @@
                             @csrf
                             <div class="mb-2">
                                 <label class="form-label">@lang('Interview date')</label>
-                                <input type="date" name="interview_date" class="form-control" value="{{ old('interview_date', $application->interview_at?->timezone(config('app.timezone'))->format('Y-m-d')) }}" required min="{{ now()->format('Y-m-d') }}">
+                                <input type="date" name="interview_date" class="form-control" value="{{ old('interview_date', $application->interview_at?->timezone('America/Los_Angeles')->format('Y-m-d')) }}" required min="{{ now('America/Los_Angeles')->format('Y-m-d') }}">
                             </div>
                             <div class="mb-2">
-                                <label class="form-label">@lang('Interview time')</label>
-                                <input type="time" name="interview_time" class="form-control" value="{{ old('interview_time', $application->interview_at?->timezone(config('app.timezone'))->format('H:i')) }}" required>
+                                <label class="form-label">@lang('Interview time') <span class="text-secondary">@lang('(Los Angeles)')</span></label>
+                                <input type="time" name="interview_time" class="form-control" value="{{ old('interview_time', $application->interview_at?->timezone('America/Los_Angeles')->format('H:i')) }}" required>
                             </div>
-                            <p class="text-secondary">@lang('The interview happens in the To-App chat.')</p>
+                            <div class="mb-2">
+                                <label class="form-label">@lang('Zoom link') <span class="text-secondary">@lang('(optional)')</span></label>
+                                <input type="url" name="zoom_link" class="form-control" value="{{ old('zoom_link', $application->zoom_link) }}" placeholder="https://zoom.us/j/...">
+                            </div>
+                            <p class="text-secondary">@lang('Times are Pacific Time (Los Angeles). Zoom is included in the email only when you fill it in.')</p>
                             <button type="submit" class="btn {{ $application->needsReschedule() ? 'btn-danger' : 'btn-azure' }} w-100">@lang('Send Invitation')</button>
                         </form>
                     @endif

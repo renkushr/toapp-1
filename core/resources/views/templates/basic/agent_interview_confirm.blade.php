@@ -17,7 +17,7 @@
                 </h1>
                 <p class="text-secondary mt-3 mb-0">{{ $message }}</p>
                 @if($ok && empty($declined) && $application?->interview_at)
-                    <p class="mt-3 mb-0"><strong>{{ $application->interview_at->timezone(config('app.timezone'))->format('D, M j, Y · g:i A T') }}</strong></p>
+                    <p class="mt-3 mb-0"><strong>{{ $application->interview_at->timezone('America/Los_Angeles')->format('D, M j, Y · g:i A') }} PT</strong></p>
                     <p class="mt-3 mb-0"><a href="{{ agentSiteUrl('application/view/' . $application->view_token) }}">@lang('Open your application')</a></p>
                 @endif
                 <div class="mt-4">

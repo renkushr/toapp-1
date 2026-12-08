@@ -13,6 +13,7 @@
     ])
     @include('partials.tabler_assets')
     @stack('styles')
+    @include('partials.meta_pixel')
 </head>
 <body class="has-portal-footer">
     @php

@@ -6,6 +6,7 @@
     <title>{{ isset($pageTitle) ? __($pageTitle) : __('Interview') }} - TOAPP</title>
     @include('partials.tabler_assets')
     @stack('styles')
+    @include('partials.meta_pixel')
 </head>
 <body>
     <div class="page">

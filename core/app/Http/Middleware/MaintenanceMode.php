@@ -9,6 +9,10 @@ class MaintenanceMode
 {
     public function handle($request, Closure $next)
     {
+        if ($request->is('webhooks/line')) {
+            return $next($request);
+        }
+
         if (gs('maintenance_mode') == Status::ENABLE) {
 
             if ($request->is('api/*')) {

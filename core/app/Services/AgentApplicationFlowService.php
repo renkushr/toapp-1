@@ -36,7 +36,8 @@ class AgentApplicationFlowService
     public function scheduleInterview(
         AgentApplication $application,
         Carbon $interviewAt,
-        int $adminId
+        int $adminId,
+        ?string $zoomLink = null
     ): void {
         $application->loadMissing('applicant');
         $status = $application->flowStatus();
@@ -46,6 +47,7 @@ class AgentApplicationFlowService
             AgentApplication::STATUS_PENDING,
             AgentApplication::STATUS_CONFIRM_INFORMATION, // legacy leftover
             AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+            AgentApplication::STATUS_INTERVIEW_CONFIRMED,
             AgentApplication::STATUS_UNCONFIRMED,
             AgentApplication::STATUS_INTERVIEWING,
         ];
@@ -58,7 +60,9 @@ class AgentApplicationFlowService
             throw new RuntimeException('Interview time must be in the future.');
         }
 
-        $token = Str::lower((string) Str::ulid());
+        // Keep one stable token per application so links never expire: every
+        // link ever emailed resolves to the latest appointment the admin sent.
+        $token = $application->interview_confirm_token ?: Str::lower((string) Str::ulid());
         $confirmUrl = agentSiteUrl('application/interview/' . $token);
         $declineUrl = agentSiteUrl('application/interview/' . $token . '/decline');
         $chatUrl = $this->publicViewUrl($application);
@@ -70,6 +74,7 @@ class AgentApplicationFlowService
             'interview_confirmed_at' => null,
             'interview_declined_at' => null,
             'interview_confirm_token' => $token,
+            'zoom_link' => filled($zoomLink) ? $zoomLink : null,
             'reviewed_by' => $adminId,
         ]);
 
@@ -94,7 +99,7 @@ class AgentApplicationFlowService
             ->first();
 
         if (!$application) {
-            throw new RuntimeException('Invalid or expired interview link.');
+            throw new RuntimeException('Invalid interview link.');
         }
 
         if ($application->status === AgentApplication::STATUS_INTERVIEW_CONFIRMED) {
@@ -131,7 +136,7 @@ class AgentApplicationFlowService
             ->first();
 
         if (!$application) {
-            throw new RuntimeException('Invalid or expired interview link.');
+            throw new RuntimeException('Invalid interview link.');
         }
 
         if ($application->flowStatus() === AgentApplication::STATUS_UNCONFIRMED
@@ -141,6 +146,7 @@ class AgentApplicationFlowService
 
         if (!in_array($application->flowStatus(), [
             AgentApplication::STATUS_INTERVIEW_CONFIRMATION,
+            AgentApplication::STATUS_INTERVIEW_CONFIRMED,
             AgentApplication::STATUS_UNCONFIRMED,
         ], true)) {
             throw new RuntimeException('This interview can no longer be declined.');

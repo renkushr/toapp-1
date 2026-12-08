@@ -3,7 +3,7 @@
 @section('content')
 @php
     $ownInitials = 'AD';
-    $peerInitials = collect(explode(' ', $application->fullName()))->filter()->map(fn ($p) => strtoupper(substr($p, 0, 1)))->take(2)->implode('') ?: 'AP';
+    $peerInitials = collect(explode(' ', $application->displayName()))->filter()->map(fn ($p) => strtoupper(substr($p, 0, 1)))->take(2)->implode('') ?: 'AP';
 @endphp
 
 @push('styles')
@@ -12,7 +12,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h2 class="mb-1">@lang('Interview'): {{ $application->fullName() }}</h2>
+        <h2 class="mb-1">@lang('Interview'): {{ $application->displayName() }}</h2>
         <div class="text-secondary">{{ $application->applicant?->email }} · {{ $application->statusLabel() }}</div>
     </div>
     <div class="d-flex gap-2">

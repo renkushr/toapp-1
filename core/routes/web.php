@@ -8,6 +8,10 @@ Route::get('/clear', function(){
     \Illuminate\Support\Facades\Artisan::call('optimize:clear');
 });
 
+Route::post('/webhooks/line', [\App\Http\Controllers\LineWebhookController::class, 'handle'])
+    ->withoutMiddleware('maintenance')
+    ->name('webhooks.line');
+
 Route::get('cron', 'CronController@cron')->name('cron');
 
 Route::get('secure/agent-chat/{attachment}', [\App\Http\Controllers\SecureAttachmentController::class, 'agentChatAttachment'])

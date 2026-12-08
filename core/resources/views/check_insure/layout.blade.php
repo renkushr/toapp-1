@@ -18,6 +18,7 @@
     <link href="{{ asset('check-insure/css/jquery.scrollbar.css') }}" rel="stylesheet">
     <link href="{{ asset('check-insure/css/global.css') }}" rel="stylesheet">
     @stack('styles')
+    @include('partials.meta_pixel')
 </head>
 <body>
 <div class="preload"><span class="loader"></span></div>

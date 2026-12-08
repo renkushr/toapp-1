@@ -43,6 +43,7 @@
             }
         }
     </style>
+    @include('partials.meta_pixel')
 </head>
 <body class="d-flex flex-column agent-auth-screen has-portal-footer">
     <div class="agent-auth-lang">

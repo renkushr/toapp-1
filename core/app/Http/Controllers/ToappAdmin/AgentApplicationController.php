@@ -186,12 +186,12 @@ class AgentApplicationController extends Controller
 
         return response()->json([
             'id' => $application->id,
-            'name' => $application->fullName(),
+            'name' => $application->displayName(),
             'email' => $application->applicant?->email,
-            'phone' => $application->phone,
+            'phone' => $application->displayValue($application->phone),
             'dob' => optional($application->date_of_birth)->format('Y-m-d'),
-            'address' => $application->address,
-            'license_number' => $application->license_number,
+            'address' => $application->displayAddress(),
+            'license_number' => $application->displayLicenseNumber(),
             'license_expiry' => optional($application->license_expiry)->format('Y-m-d'),
             'primary_state' => $application->primaryLicenseState
                 ? $application->primaryLicenseState->code . ' — ' . $application->primaryLicenseState->name
@@ -231,14 +231,16 @@ class AgentApplicationController extends Controller
         $data = $request->validate([
             'interview_date' => ['required', 'date'],
             'interview_time' => ['required', 'date_format:H:i'],
+            'zoom_link' => ['nullable', 'url', 'max:500'],
         ]);
 
         try {
-            $interviewAt = Carbon::parse($data['interview_date'] . ' ' . $data['interview_time'], config('app.timezone'));
+            $interviewAt = Carbon::parse($data['interview_date'] . ' ' . $data['interview_time'], 'America/Los_Angeles');
             $this->flowService->scheduleInterview(
                 $application,
                 $interviewAt,
-                (int) auth('admin')->id()
+                (int) auth('admin')->id(),
+                $data['zoom_link'] ?? null
             );
         } catch (Throwable $e) {
             return back()->withErrors(['interview_date' => $e->getMessage()])->withInput();

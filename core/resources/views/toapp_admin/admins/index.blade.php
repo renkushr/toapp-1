@@ -27,7 +27,7 @@
                         </td>
                         <td><span class="badge {{ $admin->role === 'super_admin' ? 'bg-primary-lt' : 'bg-secondary-lt' }}">{{ $admin->roleLabel() }}</span></td>
                         <td><span class="badge {{ (int) $admin->status === 1 ? 'bg-success-lt' : 'bg-danger-lt' }}">{{ (int) $admin->status === 1 ? __('Active') : __('Disabled') }}</span></td>
-                        <td class="text-secondary">{{ implode(', ', $admin->permissions ?: []) ?: __('Role preset only') }}</td>
+                        <td class="text-secondary">{{ $admin->accessSummary() }}</td>
                         <td class="text-secondary">{{ optional($admin->updated_at)->format('M d, Y H:i') }}</td>
                         <td><a href="{{ route('toapp.admin.admins.edit', $admin) }}" class="btn btn-sm">@lang('Edit')</a></td>
                     </tr>

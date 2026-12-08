@@ -44,13 +44,26 @@
                     </label>
                 </div>
             </div>
-            <div class="portal-form-section">
-                <label class="form-label">@lang('Extra permissions')</label>
-                <div class="portal-check-grid">
-                    @foreach($permissions as $value => $label)
+            <div class="portal-form-section" id="adminMenuAccess">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <label class="form-label mb-0">@lang('Menus this admin can open')</label>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="adminMenuToggle">@lang('Select all')</button>
+                </div>
+                <p class="text-secondary small" id="adminMenuSuperNote">@lang('Super Admin can open every menu. Choose another role to pick menus for this account.')</p>
+                <div class="portal-check-grid" id="adminMenuGrid">
+                    @foreach($menus as $value => $menu)
                         <label class="form-check">
-                            <input class="form-check-input" type="checkbox" name="permissions[]" value="{{ $value }}" @checked(in_array($value, old('permissions', $admin?->permissions ?: []), true))>
-                            <span class="form-check-label">{{ $label }}</span>
+                            <input class="form-check-input admin-menu-check" type="checkbox" name="permissions[]" value="{{ $value }}" @checked(in_array($value, old('permissions', $selectedAccess), true))>
+                            <span class="form-check-label">{{ __($menu['label']) }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <label class="form-label mt-3">@lang('Actions inside a page')</label>
+                <div class="portal-check-grid">
+                    @foreach($actions as $value => $label)
+                        <label class="form-check">
+                            <input class="form-check-input admin-menu-check" type="checkbox" name="permissions[]" value="{{ $value }}" @checked(in_array($value, old('permissions', $selectedAccess), true))>
+                            <span class="form-check-label">{{ __($label) }}</span>
                         </label>
                     @endforeach
                 </div>
@@ -62,3 +75,45 @@
         </div>
     </div>
 </form>
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const role = document.querySelector('select[name="role"]');
+    const grid = document.getElementById('adminMenuGrid');
+    const note = document.getElementById('adminMenuSuperNote');
+    const toggle = document.getElementById('adminMenuToggle');
+    const presets = @json($roleMenus);
+    const checks = () => Array.from(document.querySelectorAll('.admin-menu-check'));
+    if (!role || !grid) return;
+
+    function applyRole(resetChecks) {
+        const superAdmin = role.value === 'super_admin';
+        grid.parentElement.querySelectorAll('.admin-menu-check').forEach(function (box) {
+            box.disabled = superAdmin;
+        });
+        grid.style.display = superAdmin ? 'none' : '';
+        note.style.display = superAdmin ? '' : 'none';
+        toggle.style.display = superAdmin ? 'none' : '';
+        const actionLabel = grid.parentElement.querySelector('.form-label.mt-3');
+        const actionGrid = actionLabel ? actionLabel.nextElementSibling : null;
+        if (actionLabel) actionLabel.style.display = superAdmin ? 'none' : '';
+        if (actionGrid) actionGrid.style.display = superAdmin ? 'none' : '';
+        if (resetChecks && !superAdmin) {
+            const allowed = presets[role.value] || [];
+            checks().forEach(function (box) {
+                box.checked = allowed.indexOf(box.value) !== -1;
+            });
+        }
+    }
+
+    role.addEventListener('change', function () { applyRole(true); });
+    toggle.addEventListener('click', function () {
+        const boxes = checks().filter(function (box) { return !box.disabled; });
+        const allOn = boxes.every(function (box) { return box.checked; });
+        boxes.forEach(function (box) { box.checked = !allOn; });
+        toggle.textContent = allOn ? @json(__('Select all')) : @json(__('Clear'));
+    });
+    applyRole(false);
+});
+</script>
+@endpush

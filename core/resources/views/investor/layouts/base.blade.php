@@ -11,6 +11,7 @@
     <link href="{{ asset('assets/global/css/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/global/css/line-awesome.min.css') }}" rel="stylesheet">
     @stack('style')
+    @include('partials.meta_pixel')
 </head>
 <body class="investor-body">
     @yield('body')

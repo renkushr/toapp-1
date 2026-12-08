@@ -71,8 +71,39 @@
                         <input type="text" name="date_of_birth" class="form-control ta-datepicker" value="{{ old('date_of_birth') }}" placeholder="@lang('Select date')" autocomplete="off" required data-max-date="today" data-year-from="1940">
                     </div>
                     <div class="col-12">
-                        <label class="form-label">@lang('Address') <span class="text-danger">*</span></label>
-                        <textarea name="address" class="form-control" rows="3" required>{{ old('address') }}</textarea>
+                        <div class="ta-address">
+                            <div class="ta-address__title">
+                                <span class="ta-address__pin" aria-hidden="true">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.4" fill="currentColor"/></svg>
+                                </span>
+                                @lang('Residential Address')
+                            </div>
+                            <label class="form-label">@lang('Street Address') <span class="text-danger">*</span></label>
+                            <input type="text" name="address_street" class="form-control mb-3" value="{{ old('address_street') }}" placeholder="@lang('Enter street address')" required maxlength="200">
+                            <label class="form-label">@lang('Apartment, Suite, Unit (Optional)')</label>
+                            <input type="text" name="address_unit" class="form-control mb-3" value="{{ old('address_unit') }}" placeholder="@lang('Apt, Suite, Unit, etc.')" maxlength="100">
+                            <label class="form-label">@lang('City') <span class="text-danger">*</span></label>
+                            <input type="text" name="address_city" class="form-control mb-3" value="{{ old('address_city') }}" placeholder="@lang('Enter city')" required maxlength="100">
+                            <div class="row g-3">
+                                <div class="col-md-7">
+                                    <label class="form-label">@lang('State') <span class="text-danger">*</span></label>
+                                    <select name="address_state_id" class="form-select" required>
+                                        <option value="">@lang('Select state')</option>
+                                        @foreach($states as $state)
+                                            <option value="{{ $state->id }}" @selected((string) old('address_state_id') === (string) $state->id)>{{ $state->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label">@lang('ZIP Code') <span class="text-danger">*</span></label>
+                                    <input type="text" name="address_zip" class="form-control" value="{{ old('address_zip') }}" placeholder="@lang('Enter ZIP code')" required inputmode="numeric" maxlength="10" autocomplete="postal-code">
+                                </div>
+                            </div>
+                            <label class="form-label mt-3">@lang('Country') <span class="text-danger">*</span></label>
+                            <select name="address_country" class="form-select" required>
+                                <option value="USA" @selected(old('address_country', 'USA') === 'USA')>USA</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div class="col-12">
@@ -474,6 +505,34 @@
         color: #07568f;
     }
     .ta-form-btn--ghost:hover { color: #07568f; background: #f5faff; text-decoration: none; }
+    .ta-address {
+        padding: 18px 18px 16px;
+        border-radius: 18px;
+        border: 1px solid #d7e8fb;
+        background: linear-gradient(180deg, #f4f9ff 0%, #f8fbff 100%);
+    }
+    .ta-address__title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+        color: #0b2a4a;
+        font-size: 1.15rem;
+        font-weight: 800;
+    }
+    .ta-address__pin {
+        display: inline-grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: #e7f2ff;
+        color: #1d6fe8;
+    }
+    .ta-address .form-control[readonly] {
+        background: #eef3f8;
+        color: #64748b;
+    }
     .to-home { overflow-x: clip; }
 
     @media (max-width: 768px) {

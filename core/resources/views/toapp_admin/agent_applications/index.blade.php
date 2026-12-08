@@ -40,7 +40,12 @@
 <div class="card">
     <div class="card-header">
         <h3 class="card-title">
-            {{ $selectedState?->code ?? '—' }} – @lang('Applicants')
+            @if($selectedState)
+                {{ $selectedState->code }} — {{ $selectedState->name }}
+            @else
+                —
+            @endif
+            – @lang('Applicants')
             <span class="text-secondary">({{ $applications->count() }})</span>
         </h3>
         <div class="card-actions">
@@ -88,7 +93,7 @@
         <table class="table table-vcenter card-table aa-table">
             <thead>
                 <tr>
-                    <th class="w-1">#</th>
+                    <th>#</th>
                     <th>@lang('Applicant Name')</th>
                     <th>1. @lang('Information')</th>
                     <th>2. @lang('Application Received')</th>
@@ -108,8 +113,7 @@
                     <tr>
                         <td>{{ $i + 1 }}</td>
                         <td>
-                            <div class="fw-bold">{{ $application->fullName() }}</div>
-                            <div class="text-secondary small">{{ $application->applicant?->email }}</div>
+                            <div class="fw-bold">{{ $application->displayName() }}</div>
                         </td>
                         <td>
                             <div class="aa-cell">
@@ -123,17 +127,18 @@
                         <td>
                             <div class="aa-cell">
                                 @if($progress['invitation'])
-                                    <span class="aa-mark aa-mark--ok">✓</span>
+                                    <span class="aa-mark aa-mark--ok" title="@lang('Sent')">✓</span>
                                 @else
-                                    <span class="aa-mark aa-mark--pending"></span>
+                                    <span class="aa-mark aa-mark--empty" title="@lang('Not yet')"></span>
                                 @endif
                                 @if($application->canScheduleInterview())
                                     <button
                                         type="button"
                                         class="btn btn-sm {{ $application->needsReschedule() ? 'btn-danger' : 'btn-outline-azure' }}"
                                         data-aa-schedule="{{ $application->id }}"
-                                        data-date="{{ $application->interview_at?->timezone(config('app.timezone'))->format('Y-m-d') }}"
-                                        data-time="{{ $application->interview_at?->timezone(config('app.timezone'))->format('H:i') }}"
+                                        data-date="{{ $application->interview_at?->timezone('America/Los_Angeles')->format('Y-m-d') }}"
+                                        data-time="{{ $application->interview_at?->timezone('America/Los_Angeles')->format('H:i') }}"
+                                        data-zoom="{{ $application->zoom_link }}"
                                         onclick="aaSchedule(this)"
                                     >@lang('Schedule')</button>
                                 @endif
@@ -144,11 +149,11 @@
                         </td>
                         <td>
                             @if($progress['response'] === 'confirmed')
-                                <span class="aa-mark aa-mark--ok">✓</span>
+                                <span class="aa-mark aa-mark--ok" title="@lang('Confirmed')">✓</span>
                             @elseif($progress['response'] === 'declined')
-                                <span class="aa-mark aa-mark--no">✕</span>
+                                <span class="aa-mark aa-mark--no" title="@lang('Declined')">✕</span>
                             @else
-                                <span class="aa-mark aa-mark--pending"></span>
+                                <span class="aa-mark aa-mark--empty" title="@lang('Not yet')"></span>
                             @endif
                         </td>
                         <td>
@@ -161,7 +166,7 @@
                                 @elseif($application->canCreateAgentAccount())
                                     <button type="button" class="btn btn-sm btn-success" data-email="{{ $application->applicant?->email }}" onclick="aaUser({{ $application->id }}, this)">@lang('User')</button>
                                 @else
-                                    <span class="aa-mark aa-mark--pending"></span>
+                                    <span class="aa-mark aa-mark--empty" title="@lang('Not yet')"></span>
                                 @endif
                             </div>
                         </td>
@@ -171,11 +176,13 @@
                                     @csrf
                                     @if($pendingReset)
                                         <span class="aa-mark aa-mark--warn" title="@lang('Pending request')">!</span>
+                                    @else
+                                        <span class="aa-mark aa-mark--empty" title="@lang('Not yet')"></span>
                                     @endif
                                     <button type="submit" class="btn btn-sm {{ $pendingReset ? 'btn-warning' : 'btn-outline-secondary' }}">@lang('Reset')</button>
                                 </form>
                             @else
-                                <span class="text-secondary">—</span>
+                                <span class="aa-mark aa-mark--empty" title="@lang('Not yet')"></span>
                             @endif
                         </td>
                     </tr>
@@ -199,20 +206,34 @@
     <div id="aaView{{ $application->id }}" class="aa-overlay" style="display:none;">
         <div class="aa-sheet" style="background:#ffffff;color:#0f172a;">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h3 class="mb-0">{{ $application->fullName() }}</h3>
+                <h3 class="mb-0">{{ $application->displayName() }}</h3>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aaClose('aaView{{ $application->id }}')">@lang('Close')</button>
             </div>
+            @php
+                $aaPhone = $application->displayValue($application->phone);
+                $aaLicense = $application->displayLicenseNumber();
+                $aaAddress = $application->displayAddress();
+                $aaLanguages = $application->languages->pluck('name')->filter(fn ($name) => ! $application->isNotApplicable($name))->implode(', ');
+            @endphp
             <div class="datagrid">
                 <div class="datagrid-item"><div class="datagrid-title">@lang('Email')</div><div class="datagrid-content">{{ $application->applicant?->email ?: '—' }}</div></div>
-                <div class="datagrid-item"><div class="datagrid-title">@lang('Phone')</div><div class="datagrid-content">{{ $application->phone ?: '—' }}</div></div>
+                @if($aaPhone)
+                    <div class="datagrid-item"><div class="datagrid-title">@lang('Phone')</div><div class="datagrid-content">{{ $aaPhone }}</div></div>
+                @endif
                 <div class="datagrid-item"><div class="datagrid-title">@lang('Date of birth')</div><div class="datagrid-content">{{ optional($application->date_of_birth)->format('Y-m-d') ?: '—' }}</div></div>
                 <div class="datagrid-item"><div class="datagrid-title">@lang('Primary state')</div><div class="datagrid-content">{{ $application->primaryLicenseState ? $application->primaryLicenseState->code.' — '.$application->primaryLicenseState->name : '—' }}</div></div>
-                <div class="datagrid-item"><div class="datagrid-title">@lang('License number')</div><div class="datagrid-content"><code>{{ $application->license_number }}</code></div></div>
+                @if($aaLicense)
+                    <div class="datagrid-item"><div class="datagrid-title">@lang('License number')</div><div class="datagrid-content"><code>{{ $aaLicense }}</code></div></div>
+                @endif
                 <div class="datagrid-item"><div class="datagrid-title">@lang('License expiry')</div><div class="datagrid-content">{{ optional($application->license_expiry)->format('Y-m-d') ?: '—' }}</div></div>
-                <div class="datagrid-item"><div class="datagrid-title">@lang('Languages')</div><div class="datagrid-content">{{ $application->languages->pluck('name')->implode(', ') ?: '—' }}</div></div>
+                @if($aaLanguages !== '')
+                    <div class="datagrid-item"><div class="datagrid-title">@lang('Languages')</div><div class="datagrid-content">{{ $aaLanguages }}</div></div>
+                @endif
                 <div class="datagrid-item"><div class="datagrid-title">@lang('Status')</div><div class="datagrid-content">{{ $application->statusLabel() }}</div></div>
             </div>
-            <div class="mt-3"><div class="text-secondary text-uppercase fw-bold" style="font-size:11px;">@lang('Address')</div><div>{{ $application->address }}</div></div>
+            @if($aaAddress)
+                <div class="mt-3"><div class="text-secondary text-uppercase fw-bold" style="font-size:11px;">@lang('Address')</div><div style="white-space:pre-line;">{{ $aaAddress }}</div></div>
+            @endif
             <div class="mt-3"><div class="text-secondary text-uppercase fw-bold" style="font-size:11px;">@lang('All license states')</div><div>{{ $application->licenseStates->map(fn ($s) => $s->code.' — '.$s->name)->implode(', ') ?: '—' }}</div></div>
             <div class="mt-3">
                 <div class="text-secondary text-uppercase fw-bold" style="font-size:11px;">@lang('Attachments')</div>
@@ -238,13 +259,17 @@
         </div>
         <div class="mb-3">
             <label class="form-label">@lang('Interview date')</label>
-            <input type="date" name="interview_date" id="aaInterviewDate" class="form-control" required min="{{ now()->format('Y-m-d') }}">
+            <input type="date" name="interview_date" id="aaInterviewDate" class="form-control" required min="{{ now('America/Los_Angeles')->format('Y-m-d') }}">
         </div>
         <div class="mb-3">
-            <label class="form-label">@lang('Interview time')</label>
+            <label class="form-label">@lang('Interview time') <span class="text-secondary">@lang('(Los Angeles)')</span></label>
             <input type="time" name="interview_time" id="aaInterviewTime" class="form-control" required>
         </div>
-        <p class="text-secondary">@lang('The invitation email includes this applicant’s personal application link. That page is the interview chat. Applicants do not log in.')</p>
+        <div class="mb-3">
+            <label class="form-label">@lang('Zoom link') <span class="text-secondary">@lang('(optional)')</span></label>
+            <input type="url" name="zoom_link" id="aaInterviewZoom" class="form-control" placeholder="https://zoom.us/j/...">
+        </div>
+        <p class="text-secondary">@lang('Times are Pacific Time (Los Angeles). The invitation still includes this applicant’s personal chat link. Add a Zoom link only if you want one in the email.')</p>
         <div class="d-flex justify-content-end gap-2">
             <button type="button" class="btn btn-outline-secondary" onclick="aaClose('aaScheduleModal')">@lang('Cancel')</button>
             <button type="submit" class="btn btn-primary">@lang('Send Invitation')</button>
@@ -301,6 +326,8 @@ function aaSchedule(btn) {
     var time = document.getElementById('aaInterviewTime');
     if (date) date.value = btn.getAttribute('data-date') || '';
     if (time) time.value = btn.getAttribute('data-time') || '';
+    var zoom = document.getElementById('aaInterviewZoom');
+    if (zoom) zoom.value = btn.getAttribute('data-zoom') || '';
     aaOpen('aaScheduleModal');
 }
 function aaPassword() {
@@ -331,7 +358,7 @@ function aaUser(id, btn) {
 <style>
     .aa-state-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+        grid-template-columns: repeat(10, minmax(0, 1fr));
         gap: 8px;
     }
     .aa-state-chip {
@@ -351,6 +378,9 @@ function aaUser(id, btn) {
         padding: 8px 6px 10px;
     }
     .aa-state-chip__counts { display: flex; gap: 4px; }
+    @media (max-width: 991.98px) {
+        .aa-state-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
     .aa-state-chip:hover { background: #f8fafc; text-decoration: none; }
     .aa-state-chip.is-active {
         border-color: #2563eb;
@@ -379,17 +409,46 @@ function aaUser(id, btn) {
     .aa-modal { display: none; position: fixed; inset: 0; z-index: 4000; overflow: auto; background: rgba(15,23,42,.5); padding: 24px 12px; }
     .aa-modal.is-open { display: block !important; }
     .aa-modal .modal-dialog { margin: 2rem auto; max-width: 520px; }
-    .aa-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .aa-mark {
-        width: 22px; height: 22px; border-radius: 999px;
-        display: inline-flex; align-items: center; justify-content: center;
-        font-size: 13px; font-weight: 800;
+    .aa-table { table-layout: fixed; width: 100%; min-width: 980px; }
+    .aa-table th,
+    .aa-table td { text-align: center; vertical-align: middle; }
+    .aa-table thead th {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        letter-spacing: 0;
+        text-transform: none;
+        font-size: 12px;
+        line-height: 1.35;
+        vertical-align: bottom;
+        padding: 12px 8px;
     }
-    .aa-mark--ok { background: #dcfce7; color: #15803d; }
-    .aa-mark--no { background: #fee2e2; color: #b91c1c; }
-    .aa-mark--warn { background: #fef3c7; color: #b45309; }
-    .aa-mark--pending { background: #e2e8f0; color: transparent; border: 1.5px solid #cbd5e1; }
-    .aa-table th { white-space: nowrap; font-size: 12px; }
+    .aa-table th:nth-child(1),
+    .aa-table td:nth-child(1) { width: 48px; }
+    .aa-table th:nth-child(2),
+    .aa-table td:nth-child(2) { width: 16%; text-align: left; }
+    .aa-table th:nth-child(n+3) { width: 14%; }
+    .aa-cell { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+    .aa-mark {
+        width: 25px;
+        height: 25px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 25px;
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1;
+        box-sizing: border-box;
+    }
+    .aa-mark--ok { background: #dcfce7; color: #15803d; border: 2px solid #22c55e; }
+    .aa-mark--no { background: #fee2e2; color: #b91c1c; border: 2px solid #ef4444; }
+    .aa-mark--warn { background: #fef3c7; color: #b45309; border: 2px solid #f59e0b; }
+    .aa-mark--empty {
+        background: #fff;
+        border: 2px solid #94a3b8;
+    }
     .aa-toolbar {
         display: flex;
         flex-wrap: wrap;
